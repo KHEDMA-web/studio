@@ -3,6 +3,7 @@ import dynamic from "next/dynamic";
 import type { PlayerRef } from "@remotion/player";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Entete } from "../Entete";
+import { ChampAccent } from "../composants/ChampAccent";
 import { BarreExport, useExport } from "../composants/Export";
 import { ChatStudio, type AdaptateurChat } from "../composants/ChatStudio";
 import type { Template } from "../../engine/schema";
@@ -191,7 +192,7 @@ export default function PageModele() {
   const allerA = (s: number) => joueur.current?.seekTo(Math.max(0, Math.round(s * projet.format.fps)));
 
   return (
-    <main className="page large">
+    <main className="page large page-modele">
       <Entete titre={projet.nom} />
 
       <div className="barre-projet">
@@ -205,7 +206,7 @@ export default function PageModele() {
           title="Verrouillé, le chat ne change que les textes et les minutages. Déverrouillé, il peut aussi toucher à la caméra, aux morphs, aux écrans et aux sons du modèle."
         >
           <input type="checkbox" checked={Boolean(projet.libre)} onChange={(e) => modifier((p) => ({ ...p, libre: e.target.checked }))} />
-          {projet.libre ? "chat libre" : "chorégraphie verrouillée"}
+          Chat libre (il peut aussi toucher à la chorégraphie)
         </label>
         <button className="principal" disabled={exp.enCours} onClick={async () => { if (await enregistrer()) await exp.lancer({}); }}>
           {exp.enCours ? "Export en cours…" : "Exporter la vidéo"}
@@ -214,16 +215,15 @@ export default function PageModele() {
 
       {exp.tache && <BarreExport tache={exp.tache} annuler={exp.annuler} fermer={exp.fermer} />}
 
-      <div className="moteur">
-        <div className="moteur-apercu">
+      <div className="modele-grille">
+        <div className="modele-apercu">
           <Apercu projet={projet} joueur={joueur} surImage={setFrame} surLecture={() => {}} />
-          <p className="aide petite" style={{ marginTop: 8 }}>
-            Curseur à {t.toFixed(1).replace(".", ",")} s. La chorégraphie (caméra, morphs, écrans) appartient au modèle :
-            ici tu changes ce qui se lit et ce qui s&apos;entend.
+          <p className="aide petite" style={{ marginTop: 6 }}>
+            {t.toFixed(1).replace(".", ",")} s · la chorégraphie appartient au modèle : ici tu changes ce qui se lit.
           </p>
         </div>
 
-        <div className={`moteur-liste${claudeTravaille ? " verrouille" : ""}`}>
+        <div className={`modele-liste${claudeTravaille ? " verrouille" : ""}`}>
           <section>
             <h3>Titres ({pistes.titres?.length ?? 0})</h3>
             {(pistes.titres ?? []).map((x, i) => (
@@ -241,12 +241,15 @@ export default function PageModele() {
                     style={{ minWidth: 0, flex: 1 }}
                   />
                 </div>
-                <textarea rows={2} value={x.texte} onFocus={() => setChoisi({ type: "titre", index: i })} onChange={(e) => majTitre(i, { texte: e.target.value })} style={{ width: "100%", minWidth: 0 }} />
-                <div className="ligne" style={{ marginTop: 6, marginBottom: 0 }}>
-                  <label>Début</label>
-                  <input type="number" step={0.05} value={x.debut} onChange={(e) => majTitre(i, { debut: round(Number(e.target.value)) })} style={{ minWidth: 90 }} />
-                  <label>Fin</label>
-                  <input type="number" step={0.05} value={x.fin ?? 0} onChange={(e) => majTitre(i, { fin: round(Number(e.target.value)) })} style={{ minWidth: 90 }} />
+                <div onFocusCapture={() => setChoisi({ type: "titre", index: i })}>
+                  <ChampAccent long valeur={x.texte} surChange={(v) => majTitre(i, { texte: v })} />
+                </div>
+                <div className="modele-temps">
+                  <label htmlFor={`debut-${x.id}`}>Début</label>
+                  <input id={`debut-${x.id}`} type="number" step={0.05} value={x.debut} onChange={(e) => majTitre(i, { debut: round(Number(e.target.value)) })} />
+                  <label htmlFor={`fin-${x.id}`}>Fin</label>
+                  <input id={`fin-${x.id}`} type="number" step={0.05} value={x.fin ?? 0} onChange={(e) => majTitre(i, { fin: round(Number(e.target.value)) })} />
+                  <span className="aide petite" style={{ margin: 0 }}>s</span>
                 </div>
               </div>
             ))}
@@ -269,7 +272,7 @@ export default function PageModele() {
           </p>
         </div>
 
-        <div className="colonne-chat">
+        <div className="modele-chat">
           <ChatStudio
             genre="modele"
             id={id ?? ""}
@@ -286,6 +289,7 @@ export default function PageModele() {
             historique={historique}
             setHistorique={setHistorique}
             hauteur={300}
+            remplir
             surOccupe={surClaude}
             accueil={projet.libre
               ? "Chorégraphie déverrouillée : je peux aussi toucher à la caméra, aux morphs, aux écrans, aux sons. Vas-y doucement, ces pistes sont calées à l'image près — et garde un œil sur l'aperçu."

@@ -68,6 +68,35 @@ export default function PageMontage() {
   const [sauvegarde, setSauvegarde] = useState<Etat>(null);
   const [conflit, setConflit] = useState(false);
   // fichiers dont le projet a besoin et qu'on ne trouve plus (renommés ou déplacés dans le dossier medias)
+  // versions légères des rushs lourds (4K…) pour l'aperçu ; l'export lit toujours l'original
+  const [proxies, setProxies] = useState<Record<string, string>>({});
+  const [proxyEnCours, setProxyEnCours] = useState<string[]>([]);
+  const sourcesVideo = useMemo(() => {
+    const p = projet;
+    if (!p) return "";
+    return [...new Set([...p.clips, ...(p.incrustations ?? [])].filter((c) => c.type === "video").map((c) => c.source))].sort().join("|");
+  }, [projet]);
+  useEffect(() => {
+    if (!sourcesVideo) return;
+    let vivant = true;
+    const liste = sourcesVideo.split("|");
+    fetch(`/api/proxies?sources=${encodeURIComponent(sourcesVideo)}`).then((r) => r.json()).then(async (pretes: Record<string, string>) => {
+      if (!vivant) return;
+      setProxies(pretes);
+      const aFaire = liste.filter((s) => !pretes[s]);
+      if (!aFaire.length) return;
+      // le serveur ne fabrique que pour les rushs plus lourds que 1080p (les autres sont déjà légers)
+      setProxyEnCours(aFaire);
+      const r = await fetch("/api/proxies", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sources: aFaire }) }).then((x) => x.json()).catch(() => null);
+      if (!vivant) return;
+      setProxyEnCours([]);
+      if (r?.proxies) setProxies((m) => ({ ...m, ...r.proxies }));
+      if (r?.crees?.length) setMessage({ t: `Version légère prête pour ${r.crees.length} rush${r.crees.length > 1 ? "s" : ""} lourd${r.crees.length > 1 ? "s" : ""} : l'aperçu est plus fluide (l'export garde la pleine qualité).` });
+    }).catch(() => {});
+    return () => {
+      vivant = false;
+    };
+  }, [sourcesVideo]);
   const [manquants, setManquants] = useState<{ chemin: string; ou: string[]; candidats: string[] }[]>([]);
   const verifierFichiers = useCallback(async () => {
     const p = courant.current;
@@ -882,7 +911,8 @@ export default function PageMontage() {
       >
         <div className="zone-apercu">
           <div className="apercu-cliquable apercu-montage" style={{ width: largeurApercu, margin: "0 auto" }} onClickCapture={clicApercu} title={chatVisible ? "Clique un élément : ses réglages s'affichent et il part dans ta phrase du chat" : "Clique un élément pour le régler"}>
-            <Apercu projet={avant ? sansEtalonnage(projet) : projet} joueur={joueur} surImage={surImage} surLecture={surLecture} />
+            <Apercu projet={avant ? sansEtalonnage(projet) : projet} joueur={joueur} surImage={surImage} surLecture={surLecture} proxies={proxies} />
+            {proxyEnCours.length > 0 && <span className="etiquette-proxy" title="Le Studio prépare une copie légère des rushs lourds pour un aperçu fluide">version légère en préparation…</span>}
             {avant && <span className="etiquette-avant">Avant</span>}
             {zones.voir && vertical && <CalqueZones projet={projet} plateforme={zones.plateforme} pub={zones.pub} />}
           </div>

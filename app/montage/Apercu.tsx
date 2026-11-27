@@ -6,8 +6,9 @@ import { dureeProjet } from "../../engine/montage/calcul";
 import type { ProjetMontage } from "../../engine/schema";
 
 /** Aperçu du montage. Les commandes (lecture, curseur) sont dans la timeline, pas par-dessus l'image. */
-export default function ApercuMontage({ projet, joueur, surImage, surLecture }: {
+export default function ApercuMontage({ projet, joueur, surImage, surLecture, proxies }: {
   projet: ProjetMontage;
+  proxies?: Record<string, string>;
   joueur: RefObject<PlayerRef | null>;
   surImage: (frame: number) => void;
   surLecture: (enLecture: boolean) => void;
@@ -39,7 +40,7 @@ export default function ApercuMontage({ projet, joueur, surImage, surLecture }: 
     <Player
       ref={joueur}
       component={Montage}
-      inputProps={{ projet }}
+      inputProps={{ projet, proxies }}
       durationInFrames={duree}
       fps={fps}
       compositionWidth={largeur}

@@ -41,6 +41,12 @@ avec Remotion ; les traitements média passent par les outils Python du dossier 
 - `titres[]` (modes `mixte` et `motion`) : {id, debut, fin, surtitre, texte, style carte|bandeau|nu,
   position haut|centre|bas, taille, police, couleur, accent, animation ressort|fondu|glisse|machine}.
   Dans `texte` : retour à la ligne = nouvelle ligne, *mot* = couleur d'accent. Rendu par `engine/montage/Titres.tsx`.
+- `incrustations[]` (B-roll, images dans l'image, posés PAR-DESSUS les plans sans les décaler) : {id, source, type, debut, duree,
+  entree, vitesse, volume (0 par défaut), cadre {x, y (centre 0..1), taille (1 = plein écran), arrondi 0..0,5}, cadrage
+  {zoomDebut, zoomFin}, fondu, grade}. Puce `[B-roll 1 · 0:03]` = `incrustations[0]`.
+- Images clés : `clips[i].cles[]` {t (s depuis le début du plan), zoom, x, y} remplacent zoomDebut/zoomFin ;
+  `voix.niveaux[]` / `musique.niveaux[]` {t (s sur la timeline), v (1 = inchangé)} pour baisser ou remonter le son.
+- Montage par le texte : quand `sousTitres.source` vaut "plans", effacer des mots dans la vue Texte coupe aussi la vidéo.
 - `mode` : `montage` (rushs seuls), `mixte` (rushs + titres), `motion` (titres seuls, sans plan).
 - `voix`, `musique` {fichier, debut, entree, duree, muet, volume, sousVoix, fonduEntree, fonduSortie} —
   `entree` coupe le début du fichier, `duree` coupe la fin ; `bruitages[]` {t, son | fichier, volume}.

@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { continueRender, delayRender, Sequence, Solid, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { continueRender, delayRender, getRemotionEnvironment, Sequence, Solid, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { Audio, Video } from "@remotion/media";
 import { compositeur } from "./compositeur";
 import { gradeNeutre, gradeVersTexture } from "../etalonnage/grade";
-import { cadrageA, etatPiste, type ClipPlace } from "./calcul";
+import { cadrageA, etatPiste, fichierLecture, type ClipPlace } from "./calcul";
 import { useEffetsEtalonnage } from "../etalonnage/etalonnage";
 import type { Etalonnage } from "../schema";
 
@@ -76,7 +76,7 @@ const SourceImage: React.FC<{ clip: ClipPlace; canvas: HTMLCanvasElement; decala
   return null;
 };
 
-const SourceVideo: React.FC<{ clip: ClipPlace; canvas: HTMLCanvasElement; decalage: number; onDessine: Dessin }> = ({ clip, canvas, decalage, onDessine }) => {
+const SourceVideo: React.FC<{ clip: ClipPlace; canvas: HTMLCanvasElement; decalage: number; onDessine: Dessin; proxies?: Record<string, string> }> = ({ clip, canvas, decalage, onDessine, proxies }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const ref = useRef({ frame, clip, canvas, decalage, onDessine, fps });
@@ -89,7 +89,7 @@ const SourceVideo: React.FC<{ clip: ClipPlace; canvas: HTMLCanvasElement; decala
   }, []);
   return (
     <Video
-      src={staticFile(clip.source)}
+      src={staticFile(fichierLecture(clip.source, proxies, getRemotionEnvironment().isRendering))}
       headless
       muted
       trimBefore={Math.round((clip.entree ?? 0) * fps)}
@@ -99,7 +99,7 @@ const SourceVideo: React.FC<{ clip: ClipPlace; canvas: HTMLCanvasElement; decala
   );
 };
 
-export const Piste: React.FC<{ places: ClipPlace[]; etalonnage?: Etalonnage }> = ({ places, etalonnage }) => {
+export const Piste: React.FC<{ places: ClipPlace[]; etalonnage?: Etalonnage; proxies?: Record<string, string> }> = ({ places, etalonnage, proxies }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const plans = useRef(new Map<string, HTMLCanvasElement>());
@@ -187,7 +187,7 @@ export const Piste: React.FC<{ places: ClipPlace[]; etalonnage?: Etalonnage }> =
       {places.map((c) => {
         const debut = Math.round(c.debut * fps);
         const duree = Math.max(1, Math.round((c.fin - c.debut) * fps));
-        const props = { clip: c, canvas: plan(c.id), decalage: debut, onDessine };
+        const props = { clip: c, canvas: plan(c.id), decalage: debut, onDessine, proxies };
         return (
           <Sequence key={c.id} from={debut} durationInFrames={duree} premountFor={Math.round(fps)} name={`Plan ${c.index + 1}`}>
             {c.type === "video" ? <SourceVideo {...props} /> : <SourceImage {...props} />}

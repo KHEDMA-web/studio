@@ -85,6 +85,10 @@ export const niveauA = (niveaux: { t: number; v: number }[] | undefined, t: numb
   return n[i].v + ((n[i + 1].v - n[i].v) * (t - n[i].t)) / Math.max(0.001, n[i + 1].t - n[i].t);
 };
 
+/** Fichier à lire pour une source : sa version légère pendant l'aperçu si elle existe, l'original au rendu final. */
+export const fichierLecture = (source: string, proxies: Record<string, string> | undefined, rendu: boolean) =>
+  !rendu && proxies?.[source] ? proxies[source] : source;
+
 /** Courbe douce pour les mouvements de cadrage. */
 export const adoucir = (x: number) => {
   const t = Math.min(1, Math.max(0, x));

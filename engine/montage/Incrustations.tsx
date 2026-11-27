@@ -1,8 +1,8 @@
 import React, { useMemo } from "react";
-import { Img, Sequence, staticFile, useCurrentFrame, useVideoConfig, type EffectsProp } from "remotion";
+import { getRemotionEnvironment, Img, Sequence, staticFile, useCurrentFrame, useVideoConfig, type EffectsProp } from "remotion";
 import { Video } from "@remotion/media";
 import { lut } from "@remotion/effects/lut";
-import { adoucir } from "./calcul";
+import { adoucir, fichierLecture } from "./calcul";
 import { useEffetsEtalonnage } from "../etalonnage/etalonnage";
 import { gradeNeutre, gradeVersCube } from "../etalonnage/grade";
 import type { Etalonnage, Grade, Incrustation } from "../schema";
@@ -14,7 +14,7 @@ import type { Etalonnage, Grade, Incrustation } from "../schema";
 
 const lutDe = (g: Grade | undefined) => (g && !gradeNeutre(g) ? lut({ content: gradeVersCube(g) }) : null);
 
-const UneIncrustation: React.FC<{ it: Incrustation; index: number; etalonnage?: Etalonnage }> = ({ it, index, etalonnage }) => {
+const UneIncrustation: React.FC<{ it: Incrustation; index: number; etalonnage?: Etalonnage; proxies?: Record<string, string> }> = ({ it, index, etalonnage, proxies }) => {
   const frame = useCurrentFrame();
   const { fps, width: W, height: H } = useVideoConfig();
   const taille = Math.min(1, Math.max(0.05, it.cadre?.taille ?? 1));
@@ -62,7 +62,7 @@ const UneIncrustation: React.FC<{ it: Incrustation; index: number; etalonnage?: 
     >
       {it.type === "video" ? (
         <Video
-          src={staticFile(it.source)}
+          src={staticFile(fichierLecture(it.source, proxies, getRemotionEnvironment().isRendering))}
           trimBefore={Math.round((it.entree ?? 0) * fps)}
           playbackRate={it.vitesse ?? 1}
           volume={it.volume ?? 0}
@@ -78,13 +78,13 @@ const UneIncrustation: React.FC<{ it: Incrustation; index: number; etalonnage?: 
   );
 };
 
-export const Incrustations: React.FC<{ items: Incrustation[]; etalonnage?: Etalonnage }> = ({ items, etalonnage }) => {
+export const Incrustations: React.FC<{ items: Incrustation[]; etalonnage?: Etalonnage; proxies?: Record<string, string> }> = ({ items, etalonnage, proxies }) => {
   const { fps } = useVideoConfig();
   return (
     <>
       {items.map((it, index) => (
         <Sequence key={it.id} from={Math.round(it.debut * fps)} durationInFrames={Math.max(1, Math.round(it.duree * fps))} premountFor={Math.round(fps)} name={`B-roll ${index + 1}`}>
-          <UneIncrustation it={it} index={index} etalonnage={etalonnage} />
+          <UneIncrustation it={it} index={index} etalonnage={etalonnage} proxies={proxies} />
         </Sequence>
       ))}
     </>

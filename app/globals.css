@@ -524,3 +524,19 @@ code { background: #0f0f12; border: 1px solid var(--bord); border-radius: 5px; p
 .petit-titre { font-size: 12.5px; }
 .ligne.niveau { gap: 8px; margin-bottom: 4px; }
 .ligne.niveau input[type=range] { flex: 1; accent-color: var(--accent); }
+.etiquette-proxy { position: absolute; bottom: 8px; left: 8px; right: 8px; z-index: 3; padding: 3px 8px; border-radius: 6px; background: rgba(0,0,0,0.72); color: var(--doux); font-size: 11.5px; text-align: center; pointer-events: none; }
+
+/* ------------------------------------------------------------------ page Modèle : aperçu pleine hauteur, textes, chat */
+.page.page-modele { max-width: none; height: 100dvh; padding: 14px 16px 12px; display: flex; flex-direction: column; overflow: hidden; }
+.page-modele .entete { margin-bottom: 8px; }
+.page-modele .barre-projet { margin-bottom: 8px; }
+.modele-grille { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) 330px; gap: 14px; }
+.modele-apercu { min-height: 0; display: flex; flex-direction: column; align-items: center; }
+.modele-liste { min-height: 0; overflow-y: auto; padding-right: 4px; }
+.modele-liste section { margin-bottom: 14px; }
+.modele-liste h3 { font-size: 13px; color: var(--doux); margin: 0 0 7px; text-transform: uppercase; letter-spacing: 0.04em; }
+.modele-temps { display: grid; grid-template-columns: auto 90px auto 90px auto; gap: 8px; align-items: center; margin-top: 6px; }
+.modele-temps input { min-width: 0; width: 100%; padding: 6px 8px; }
+.modele-chat { min-height: 0; display: flex; flex-direction: column; }
+.modele-chat > .chat { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+@media (max-width: 1000px) { .page.page-modele { height: auto; overflow: visible; } .modele-grille { grid-template-columns: 1fr; } .modele-chat > .chat { height: 60vh; } }

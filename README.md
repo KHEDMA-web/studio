@@ -54,6 +54,22 @@ sous-titres animés, audio (ElevenLabs, Openverse, earshot). Tout tourne sur ton
 - La conversation continue d'un message à l'autre ; « Nouvelle conversation » repart de zéro.
 - Pendant que Claude travaille, l'éditeur est bloqué (sinon vos deux modifications s'écraseraient).
 
+## Montage
+- **B-roll** : onglet Médias, « + B-roll » sur une vidéo ou une photo : posé au curseur, par-dessus les plans (plein écran
+  ou en coin, au choix). Sa piste est juste sous la vidéo.
+- **Images clés** : « ◆ Image clé au curseur » dans le cadrage d'un plan (zoom et position qui bougent librement) ;
+  « ◆ Point au curseur » dans la voix ou la musique (baisser la musique le temps d'une phrase).
+- **Montage par le texte** : sous-titres tirés du son des plans → section Texte : efface une phrase ratée, elle disparaît
+  aussi de la vidéo.
+- **Fichiers introuvables** : un rush renommé ou déplacé est signalé en haut de l'éditeur, avec le fichier du même nom
+  retrouvé ailleurs : un clic le relie.
+- **Rushs 4K** : le Studio prépare tout seul une version légère pour l'aperçu (dans `public/medias/.proxies`) ; l'export
+  utilise toujours l'original.
+- **Couleur** : bascule Montage | Couleur dans la barre (roues, courbes, couleurs, instruments, avant/après).
+
+## Tests
+- `npm test` : les calculs du montage (coupes, sous-titres, montage par le texte, images clés, étalonnage, chat).
+
 ## Versions et corbeille
 - Chaque projet garde ses versions (toutes les 3 minutes de travail, et avant chaque modification du chat) :
   bouton « Versions » de l'éditeur. Ctrl+Z annule, Ctrl+Maj+Z ou Ctrl+Y rétablit.

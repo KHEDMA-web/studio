@@ -11,7 +11,8 @@ import type { Mot, PisteAudio, ProjetMontage } from "../schema";
 
 chargerPolices();
 
-export type MontageProps = { projet: ProjetMontage };
+/** `proxies` : versions légères des rushs lourds, pour l'aperçu de l'éditeur seulement (jamais à l'export). */
+export type MontageProps = { projet: ProjetMontage; proxies?: Record<string, string> };
 
 /** Volume de la musique : baisse sous la voix (ducking), avec attaque et relâche douces. */
 const courbeSousVoix = (mots: Mot[], piste: PisteAudio, fps: number) => {
@@ -64,15 +65,15 @@ const PisteSon: React.FC<{ piste: PisteAudio; duree: number; mots?: Mot[] }> = (
   );
 };
 
-export const Montage: React.FC<MontageProps> = ({ projet }) => {
+export const Montage: React.FC<MontageProps> = ({ projet, proxies }) => {
   const { fps, durationInFrames } = useVideoConfig();
   const places = useMemo(() => placerClips(projet.clips), [projet.clips]);
   const duree = durationInFrames / fps;
   const mots = projet.sousTitres?.mots.length ? projet.sousTitres.mots : motsDeLaVoix(projet.voix, duree);
   return (
     <AbsoluteFill style={{ backgroundColor: "#000" }}>
-      <Piste places={places} etalonnage={projet.etalonnage} />
-      {projet.incrustations?.length ? <Incrustations items={projet.incrustations} etalonnage={projet.etalonnage} /> : null}
+      <Piste places={places} etalonnage={projet.etalonnage} proxies={proxies} />
+      {projet.incrustations?.length ? <Incrustations items={projet.incrustations} etalonnage={projet.etalonnage} proxies={proxies} /> : null}
       {projet.titres?.length ? <Titres titres={projet.titres} /> : null}
       {projet.sousTitres ? <SousTitres st={projet.sousTitres} /> : null}
       {projet.voix ? <PisteSon piste={projet.voix} duree={duree} /> : null}

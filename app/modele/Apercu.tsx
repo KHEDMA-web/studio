@@ -44,7 +44,8 @@ export default function ApercuModele({ projet, joueur, surImage, surLecture }: {
       fps={fps}
       compositionWidth={largeur}
       compositionHeight={hauteur}
-      style={{ height: "min(58vh, 720px)", width: "auto", maxWidth: "100%", aspectRatio: `${largeur} / ${hauteur}`, borderRadius: 12, overflow: "hidden", background: "#000" }}
+      // la hauteur de l'écran commande : l'aperçu prend toute la place verticale de sa colonne
+      style={{ height: "calc(100dvh - 160px)", width: "auto", maxWidth: "100%", aspectRatio: `${largeur} / ${hauteur}`, borderRadius: 12, overflow: "hidden", background: "#000" }}
       controls
       clickToPlay={false}
       doubleClickToFullscreen={false}
