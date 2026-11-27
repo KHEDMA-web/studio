@@ -267,6 +267,7 @@ export const ProjetMontageSchema = z.object({
   bruitages: z.array(BruitageSchema.extend({ fichier: z.string().optional() })).optional(),
   titres: z.array(TitreMontageSchema).optional(), // motion par-dessus le réel (modes mixte et motion)
   incrustations: z.array(IncrustationSchema).optional(), // B-roll et images dans l'image, par-dessus les plans
+  charte: z.string().optional(), // charte appliquée (chartes/*.json) : les nouveaux titres en prennent les couleurs et polices
   // repères posés sur la timeline (touche M) : un moment à retrouver, une note pour plus tard
   reperes: z.array(z.object({ t: z.number(), nom: z.string().optional(), couleur: z.string().optional() })).optional(),
 });

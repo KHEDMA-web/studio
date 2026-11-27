@@ -1,5 +1,5 @@
 import { cadrageA, placerClips } from "../../engine/montage/calcul";
-import type { Clip, ProjetMontage } from "../../engine/schema";
+import type { Charte, Clip, ProjetMontage, TitreMontage } from "../../engine/schema";
 
 // Opérations de montage, sans effet de bord : chacune prend un projet et en renvoie un nouveau.
 
@@ -435,3 +435,22 @@ export const decalerMots = (p: ProjetMontage, dt: number): ProjetMontage =>
     : p;
 
 export const round = (x: number) => Math.round(x * 1000) / 1000;
+
+/** Habillage d'un titre selon une charte (police de titre, couleur du texte, accent). */
+export const styleTitreCharte = (c: Charte): Pick<TitreMontage, "police" | "couleur" | "accent"> => ({
+  police: c.polices.titre.famille,
+  couleur: "#ffffff",
+  accent: c.couleurs.accent,
+});
+
+/** Habille tout le film avec une charte : look des images, style et couleurs des sous-titres, police et couleurs
+ *  des titres. Ce qui a été réglé à la main sur un plan (grade, correction) n'est pas touché. */
+export const appliquerCharte = (p: ProjetMontage, c: Charte): ProjetMontage => ({
+  ...p,
+  charte: c.id,
+  etalonnage: { ...(p.etalonnage ?? { look: null, intensite: 1 }), look: c.photo.look, intensite: c.photo.intensite || 1, grain: c.forme.grain || null },
+  sousTitres: p.sousTitres
+    ? { ...p.sousTitres, style: c.sousTitres, accent: c.couleurs.accent, police: c.polices.texte.famille, couleur: undefined }
+    : p.sousTitres,
+  titres: p.titres?.map((t) => ({ ...t, ...styleTitreCharte(c) })),
+});

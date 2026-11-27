@@ -11,7 +11,8 @@ import { urlMedia } from "../../lib/url";
 import { FAMILLES } from "../../engine/fonts";
 import { TRANSITIONS } from "../../engine/montage/compositeur";
 import type { Modifier } from "./Timeline";
-import { FORMATS_VIDEO, ajouterClip, alignerTexte, couperPlages, decalerMots, dupliquerClip, insererAuCurseur, nouvelId, plagesEffacees, round, supprimerClip } from "./operations";
+import { CHARTES } from "../../engine/publications/chartes";
+import { FORMATS_VIDEO, appliquerCharte, ajouterClip, alignerTexte, couperPlages, decalerMots, dupliquerClip, insererAuCurseur, nouvelId, plagesEffacees, round, supprimerClip } from "./operations";
 import { dureeMedia, useDuree } from "./medias";
 
 
@@ -202,6 +203,29 @@ function ReglagesProjet({ projet, modifier }: { projet: ProjetMontage; modifier:
             {[24, 25, 30, 60].map((f) => <option key={f} value={f}>{f}</option>)}
           </select>
         </Reglage>
+      </Section>
+
+      <Section titre="Charte">
+        <p className="aide petite" style={{ marginTop: 0 }}>Un clic habille tout le film : look, sous-titres, titres. Chaque réglage reste modifiable ensuite.</p>
+        <div className="chartes-grille">
+          {CHARTES.map((c) => (
+            <button
+              key={c.id}
+              className={`charte-puce${projet.charte === c.id ? " actif" : ""}`}
+              title={c.description}
+              aria-pressed={projet.charte === c.id}
+              onClick={() => modifier((p) => appliquerCharte(p, c), `charte-${Date.now()}`)}
+              style={{ background: `linear-gradient(135deg, ${c.couleurs.fond} 0 55%, ${c.couleurs.fond2} 55%)`, color: c.couleurs.texte }}
+            >
+              <span className="charte-nom" style={{ fontFamily: c.polices.titre.famille, textTransform: c.polices.titre.majuscules ? "uppercase" : undefined }}>{c.nom}</span>
+              <span className="charte-pastilles">
+                <i style={{ background: c.couleurs.accent }} />
+                {c.couleurs.accent2 && <i style={{ background: c.couleurs.accent2 }} />}
+                <i style={{ background: c.couleurs.texte }} />
+              </span>
+            </button>
+          ))}
+        </div>
       </Section>
 
       <Section titre="Étalonnage (tout le film)">

@@ -14,7 +14,8 @@ import { Timeline, type Modifier } from "./Timeline";
 import { Inspecteur, type Media, type Onglet, type Son } from "./Inspecteur";
 import { EspaceCouleur, sansEtalonnage, type CibleCouleur } from "./Couleur";
 import { Visionneuse, type ActionVisionneuse, type ChoixVisionneuse } from "./Visionneuse";
-import { collerGroupe, copierGroupe, supprimerGroupe, type PressePapiers } from "./operations";
+import { collerGroupe, copierGroupe, styleTitreCharte, supprimerGroupe, type PressePapiers } from "./operations";
+import { trouverCharte } from "../../engine/publications/chartes";
 import { ajouterClip, insererAuCurseur, couperAuCurseur, motsDesPlans, nouvelId, remplacerParSegments, rognerAuCurseur, round, suivreVoix, supprimerClip } from "./operations";
 import { dureeMedia } from "./medias";
 import { CalqueZones, PLATEFORMES, alerteSousTitres, estVertical, type Plateforme } from "./ZonesSures";
@@ -655,7 +656,8 @@ export default function PageMontage() {
     const p = courant.current;
     if (!p) return;
     const id = nouvelId("t", (p.titres ?? []).map((x) => x.id));
-    modifier((q) => ({ ...q, titres: [...(q.titres ?? []), { id, debut: round(t), fin: round(t + 3), texte: "Nouveau titre" }] }), `titre-ajout-${Date.now()}`);
+    const habit = p.charte ? styleTitreCharte(trouverCharte(p.charte)) : {};
+    modifier((q) => ({ ...q, titres: [...(q.titres ?? []), { id, debut: round(t), fin: round(t + 3), texte: "Nouveau titre", ...habit }] }), `titre-ajout-${Date.now()}`);
     setSelection({ type: "titre", index: (p.titres ?? []).length });
   }, [modifier, t]);
 

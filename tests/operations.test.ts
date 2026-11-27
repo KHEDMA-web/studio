@@ -163,3 +163,19 @@ describe("sélection multiple", () => {
     expect(q.bruitages![1].t).toBe(13.5);
   });
 });
+
+describe("charte", () => {
+  it("habille sous-titres, titres et look sans toucher aux plans", async () => {
+    const { appliquerCharte } = await import("../app/montage/operations");
+    const { CHARTES } = await import("../engine/publications/chartes");
+    const neon = CHARTES.find((c) => c.id === "nuit-neon")!;
+    const p = { ...projet(), sousTitres: { mots: [], style: "hormozi" }, titres: [{ id: "t", debut: 0, fin: 1, texte: "A" }] } as ProjetMontage;
+    const r = appliquerCharte(p, neon);
+    expect(r.charte).toBe("nuit-neon");
+    expect(r.sousTitres?.style).toBe(neon.sousTitres);
+    expect(r.titres?.[0].police).toBe(neon.polices.titre.famille);
+    expect(r.titres?.[0].accent).toBe(neon.couleurs.accent);
+    expect(r.etalonnage?.look).toBe(neon.photo.look);
+    expect(r.clips).toEqual(p.clips);
+  });
+});

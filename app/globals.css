@@ -591,3 +591,12 @@ code { background: #0f0f12; border: 1px solid var(--bord); border-radius: 5px; p
 .barre-export.en-attente { border-style: dashed; opacity: 0.85; }
 .menu-export > summary.principal { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 9px; border: 1px solid var(--accent); background: var(--accent); color: #111; font-weight: 600; font-size: 13px; }
 .menu-export[open] > summary.principal { filter: brightness(1.08); }
+
+/* chartes dans le panneau Projet */
+.chartes-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.charte-puce { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px 9px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.12); text-align: left; min-height: 54px; transition: transform .12s ease, border-color .12s ease; }
+.charte-puce:hover { transform: translateY(-1px); border-color: rgba(255,255,255,0.35); }
+.charte-puce.actif { outline: 2px solid var(--accent); outline-offset: 1px; }
+.charte-nom { font-size: 14px; line-height: 1.1; }
+.charte-pastilles { display: flex; gap: 4px; }
+.charte-pastilles i { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.25); }
