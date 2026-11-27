@@ -473,6 +473,29 @@ export function Timeline({ projet, frame, enLecture, selection, choisir: choisir
             </div>
 
             <div className="tl-hors-film" style={{ left: dureeFilm * pps }} title="Après la fin du film : non exporté" />
+            {(projet.reperes ?? []).map((r, i) => (
+              <div
+                key={`rep-${i}-${r.t}`}
+                className="tl-repere"
+                style={{ left: r.t * pps, ["--c" as string]: r.couleur ?? "#ffcc4d" }}
+                title={`${r.nom || `Repère ${i + 1}`} · ${temps(r.t)}\nClic : y aller · double-clic : renommer · clic droit : retirer`}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  allerA(r.t);
+                }}
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  const nom = window.prompt("Nom du repère", r.nom ?? "");
+                  if (nom !== null) modifier((p) => ({ ...p, reperes: (p.reperes ?? []).map((x, k) => (k === i ? { ...x, nom: nom.trim() || undefined } : x)) }), `repere-nom-${Date.now()}`);
+                }}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  modifier((p) => ({ ...p, reperes: (p.reperes ?? []).filter((_, k) => k !== i) }), `repere-suppr-${Date.now()}`);
+                }}
+              >
+                {r.nom && <span>{r.nom}</span>}
+              </div>
+            ))}
             <div className="tl-curseur" style={{ left: t * pps }} />
           </div>
         </div>

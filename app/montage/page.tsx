@@ -709,6 +709,25 @@ export default function PageMontage() {
       } else if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
         supprimer();
+      } else if (k === "m" && !ctrl) {
+        // repère au curseur (ou retiré s'il y en a déjà un ici)
+        e.preventDefault();
+        const ici = frame / fps;
+        const deja = (courant.current?.reperes ?? []).findIndex((r) => Math.abs(r.t - ici) < 0.5 / fps + 0.02);
+        modifier((p) => ({
+          ...p,
+          reperes: deja >= 0 ? (p.reperes ?? []).filter((_, i) => i !== deja) : [...(p.reperes ?? []), { t: round(ici) }].sort((a, b) => a.t - b.t),
+        }), `repere-${Date.now()}`);
+        setMessage({ t: deja >= 0 ? "Repère retiré." : "Repère posé (double-clic dessus pour le nommer). Ctrl+← / Ctrl+→ pour sauter d'un repère ou d'une coupe à l'autre." });
+      } else if (ctrl && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+        // point d'intérêt précédent / suivant : repères et bords des plans
+        e.preventDefault();
+        const p = courant.current;
+        if (!p) return;
+        const ici = frame / fps;
+        const points = [0, ...placerClips(p.clips).flatMap((c) => [c.debut, c.fin]), ...(p.reperes ?? []).map((r) => r.t), dureeProjet(p) - 1 / fps];
+        const cible = e.key === "ArrowLeft" ? Math.max(...points.filter((x) => x < ici - 0.5 / fps), 0) : Math.min(...points.filter((x) => x > ici + 0.5 / fps), dureeProjet(p) - 1 / fps);
+        allerA(cible);
       } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
         e.preventDefault();
         const n = e.shiftKey ? fps : 1;
@@ -723,7 +742,7 @@ export default function PageMontage() {
     };
     window.addEventListener("keydown", touche);
     return () => window.removeEventListener("keydown", touche);
-  }, [annuler, retablir, basculerLecture, couper, rogner, supprimer, ajouterTitre, allerA, frame, fps, copier, coller, toutChoisir]);
+  }, [annuler, retablir, basculerLecture, couper, rogner, supprimer, ajouterTitre, allerA, frame, fps, copier, coller, toutChoisir, modifier]);
 
   // ---------------------------------------------------------------- aperçu cliquable
 

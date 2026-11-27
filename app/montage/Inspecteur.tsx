@@ -11,7 +11,7 @@ import { urlMedia } from "../../lib/url";
 import { FAMILLES } from "../../engine/fonts";
 import { TRANSITIONS } from "../../engine/montage/compositeur";
 import type { Modifier } from "./Timeline";
-import { FORMATS_VIDEO, ajouterClip, alignerTexte, couperPlages, decalerMots, dupliquerClip, nouvelId, plagesEffacees, round, supprimerClip } from "./operations";
+import { FORMATS_VIDEO, ajouterClip, alignerTexte, couperPlages, decalerMots, dupliquerClip, insererAuCurseur, nouvelId, plagesEffacees, round, supprimerClip } from "./operations";
 import { dureeMedia, useDuree } from "./medias";
 
 
@@ -282,6 +282,7 @@ function ReglagesClip({ projet, i, choisir, modifier, t, medias, outils, occupe,
             {sources.map((m) => <option key={m.chemin} value={m.chemin}>{m.chemin}</option>)}
           </select>
         </Reglage>
+        {c.type === "video" && <OutilsPlan projet={projet} i={i} t={t} modifier={modifier} choisir={choisir} />}
         {c.type === "video" && (
           <button className="petit" style={{ marginBottom: 6 }} onClick={() => ouvrirVisionneuse({ chemin: c.source, type: "video", dossier: "", groupe: "medias", taille: 0, date: 0 }, i)} title="Regarder le rush et choisir le passage avec I et O">
             ▶ Choisir le passage dans la visionneuse
@@ -450,6 +451,49 @@ function ReglagesTransition({ projet, i, modifier, titre = "Transition" }: { pro
         </>
       )}
     </Section>
+  );
+}
+
+/** Arrêt sur image et lecture à l'envers : ffmpeg fabrique le nouveau média, rangé à côté du rush. */
+function OutilsPlan({ projet, i, t, modifier, choisir }: { projet: ProjetMontage; i: number; t: number; modifier: Modifier; choisir: (r: RefM | null) => void }) {
+  const [etat, setEtat] = useState<string | null>(null);
+  const c = projet.clips[i];
+  const place = placerClips(projet.clips)[i];
+  const v = c.vitesse ?? 1;
+  const dedans = t > place.debut + 0.05 && t < place.fin - 0.05;
+  const appel = (corps: object) =>
+    fetch("/api/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) })
+      .then((x) => x.json())
+      .catch(() => ({ ok: false, erreur: "le Studio ne répond pas" }));
+  const figer = async () => {
+    const ici = dedans ? t : place.debut;
+    setEtat("Arrêt sur image…");
+    const r = await appel({ action: "figer", source: c.source, t: (c.entree ?? 0) + (ici - place.debut) * v });
+    if (!r.ok) return setEtat(`Impossible : ${r.erreur}`);
+    const image: Clip = { id: nouvelId("gel", projet.clips.map((x) => x.id)), source: r.fichier, type: "image", duree: 1.5, ...(c.correction ? { correction: c.correction } : {}), ...(c.grade ? { grade: c.grade } : {}), ...(c.cadrage ? { cadrage: { ...c.cadrage, zoomDebut: c.cadrage.zoomFin ?? c.cadrage.zoomDebut, zoomFin: (c.cadrage.zoomFin ?? c.cadrage.zoomDebut ?? 1) * 1.04 } } : { cadrage: { zoomDebut: 1, zoomFin: 1.04 } }) };
+    let index = 0;
+    modifier((p) => {
+      const res = insererAuCurseur(p, ici, image);
+      index = res.index;
+      return res.projet;
+    }, `figer-${Date.now()}`);
+    choisir({ type: "clip", index });
+    setEtat("Arrêt sur image posé (1,5 s, léger zoom). Change sa durée dans ses réglages.");
+  };
+  const inverser = async () => {
+    setEtat("Lecture à l'envers… (quelques secondes)");
+    const r = await appel({ action: "inverser", source: c.source, entree: c.entree ?? 0, duree: c.duree * v });
+    if (!r.ok) return setEtat(`Impossible : ${r.erreur}`);
+    modifier((p) => ({ ...p, clips: p.clips.map((x, k) => (k === i ? { ...x, source: r.fichier, entree: 0, cles: x.cles?.map((q) => ({ ...q, t: round(x.duree - q.t) })).reverse() } : x)) }), `inverser-${Date.now()}`);
+    setEtat("Le plan se lit à l'envers (l'original est gardé). Ctrl+Z pour revenir.");
+  };
+  const occupe = etat === "Arrêt sur image…" || etat?.startsWith("Lecture à l'envers…");
+  return (
+    <div className="ligne" style={{ flexWrap: "wrap", gap: 6, marginBottom: 6 }}>
+      <button className="petit" disabled={occupe} onClick={figer} title={dedans ? "Fige l'image sous le curseur et l'insère à cet endroit" : "Place le curseur dans le plan : l'image sous le curseur sera figée"}>❄ Arrêt sur image</button>
+      <button className="petit" disabled={occupe || c.duree * v > 120} onClick={inverser} title="Fabrique le passage lu à l'envers (image et son)">⏪ À l&apos;envers</button>
+      {etat && <p className="aide petite" style={{ margin: 0, flexBasis: "100%" }}>{etat}</p>}
+    </div>
   );
 }
 
