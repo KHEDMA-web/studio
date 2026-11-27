@@ -8,7 +8,8 @@
     "build": "next build",
     "remotion": "remotion studio engine/index.ts",
     "looks": "py outils/looks.py",
-    "export": "py outils/exporter.py"
+    "export": "py outils/exporter.py",
+    "test": "vitest run"
   },
   "dependencies": {
     "@fontsource/anton": "^5.3.0",
@@ -40,6 +41,7 @@
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "tailwindcss": "^4.3.5",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "^3.2.4"
   }
 }

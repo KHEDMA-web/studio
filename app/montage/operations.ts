@@ -201,7 +201,8 @@ export const appliquerTexte = (mots: MotT[], texte: string): MotT[] => {
     if (x === y) return 0.2;
     let k = 0;
     while (k < x.length && k < y.length && x.charCodeAt(k) === y.charCodeAt(k)) k++;
-    return 0.4 + 0.6 * (1 - k / Math.max(1, x.length, y.length));
+    // mot sans rapport : 1,6 (plus cher qu'un mot proche, mais moins qu'« effacer + ajouter » = 2)
+    return 0.4 + 1.2 * (1 - k / Math.max(1, x.length, y.length));
   };
   const cout = (_a: string, _b: string, i: number, j: number) => coutIJ(i, j);
   for (let i = 1; i <= n; i++) {
