@@ -356,6 +356,79 @@ export const couperPlages = (p: ProjetMontage, plages: [number, number][]): Proj
   return q;
 };
 
+type Ref = { type: string; index?: number };
+
+/** Supprime plusieurs éléments d'un coup (plans, mots, titres, bruitages, B-roll, transitions).
+ *  Les index sont traités du plus grand au plus petit : supprimer l'un ne décale pas les autres. */
+export const supprimerGroupe = (p: ProjetMontage, refs: Ref[]): ProjetMontage => {
+  const de = (type: string) => new Set(refs.filter((r) => r.type === type && typeof r.index === "number").map((r) => r.index!));
+  const clips = de("clip");
+  const transitions = de("transition");
+  const mots = de("mot");
+  const titres = de("titre");
+  const bruitages = de("bruitage");
+  const incrustations = de("incrustation");
+  return {
+    ...p,
+    clips: p.clips.map((c, i) => (transitions.has(i) ? { ...c, transition: undefined } : c)).filter((_, i) => !clips.has(i)),
+    sousTitres: p.sousTitres && mots.size ? { ...p.sousTitres, mots: p.sousTitres.mots.filter((_, i) => !mots.has(i)) } : p.sousTitres,
+    titres: titres.size ? p.titres?.filter((_, i) => !titres.has(i)) : p.titres,
+    bruitages: bruitages.size ? p.bruitages?.filter((_, i) => !bruitages.has(i)) : p.bruitages,
+    incrustations: incrustations.size ? p.incrustations?.filter((_, i) => !incrustations.has(i)) : p.incrustations,
+  };
+};
+
+/** Presse-papiers du montage : des plans (posés à la suite) et des éléments datés (titres, bruitages, B-roll),
+ *  avec leurs temps relatifs au premier d'entre eux. */
+export type PressePapiers = {
+  clips: Clip[];
+  titres: NonNullable<ProjetMontage["titres"]>;
+  bruitages: NonNullable<ProjetMontage["bruitages"]>;
+  incrustations: NonNullable<ProjetMontage["incrustations"]>;
+};
+
+export const copierGroupe = (p: ProjetMontage, refs: Ref[]): PressePapiers | null => {
+  const pris = (type: string) => refs.filter((r) => r.type === type && typeof r.index === "number").map((r) => r.index!).sort((a, b) => a - b);
+  const clips = pris("clip").map((i) => p.clips[i]).filter(Boolean).map((c) => ({ ...c, transition: undefined }));
+  const titres = pris("titre").map((i) => p.titres?.[i]).filter((x): x is NonNullable<typeof x> => Boolean(x));
+  const bruitages = pris("bruitage").map((i) => p.bruitages?.[i]).filter((x): x is NonNullable<typeof x> => Boolean(x));
+  const incrustations = pris("incrustation").map((i) => p.incrustations?.[i]).filter((x): x is NonNullable<typeof x> => Boolean(x));
+  if (!clips.length && !titres.length && !bruitages.length && !incrustations.length) return null;
+  const t0 = Math.min(...titres.map((x) => x.debut), ...bruitages.map((x) => x.t), ...incrustations.map((x) => x.debut), Infinity);
+  const rel = Number.isFinite(t0) ? t0 : 0;
+  return {
+    clips,
+    titres: titres.map((x) => ({ ...x, debut: round(x.debut - rel), fin: round(x.fin - rel) })),
+    bruitages: bruitages.map((x) => ({ ...x, t: round(x.t - rel) })),
+    incrustations: incrustations.map((x) => ({ ...x, debut: round(x.debut - rel) })),
+  };
+};
+
+/** Colle au curseur : les plans s'insèrent à la suite les uns des autres, le reste garde ses écarts. Nouveaux id. */
+export const collerGroupe = (p: ProjetMontage, pp: PressePapiers, t: number): ProjetMontage => {
+  let q = p;
+  let instant = t;
+  for (const c of pp.clips) {
+    const r = insererAuCurseur(q, instant, { ...c, id: nouvelId("plan", q.clips.map((x) => x.id)) });
+    q = r.projet;
+    instant = placerClips(q.clips)[r.index].fin;
+  }
+  const ids = (l: { id: string }[] | undefined, pre: string, n: number) => {
+    const res: string[] = [];
+    for (let k = 0; k < n; k++) res.push(nouvelId(pre, [...(l ?? []).map((x) => x.id), ...res]));
+    return res;
+  };
+  const it = ids(q.titres, "t", pp.titres.length);
+  const ib = ids(q.bruitages, "b", pp.bruitages.length);
+  const ii = ids(q.incrustations, "br", pp.incrustations.length);
+  return {
+    ...q,
+    titres: pp.titres.length ? [...(q.titres ?? []), ...pp.titres.map((x, k) => ({ ...x, id: it[k], debut: round(x.debut + t), fin: round(x.fin + t) }))] : q.titres,
+    bruitages: pp.bruitages.length ? [...(q.bruitages ?? []), ...pp.bruitages.map((x, k) => ({ ...x, id: ib[k], t: round(x.t + t) }))] : q.bruitages,
+    incrustations: pp.incrustations.length ? [...(q.incrustations ?? []), ...pp.incrustations.map((x, k) => ({ ...x, id: ii[k], debut: round(x.debut + t) }))] : q.incrustations,
+  };
+};
+
 export const decalerMots = (p: ProjetMontage, dt: number): ProjetMontage =>
   p.sousTitres
     ? { ...p, sousTitres: { ...p.sousTitres, mots: p.sousTitres.mots.map((m) => ({ ...m, debut: round(Math.max(0, m.debut + dt)), fin: round(Math.max(0, m.fin + dt)) })) } }

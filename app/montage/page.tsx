@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { PlayerRef } from "@remotion/player";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Entete, LIENS } from "../Entete";
-import { afficheM, cheminM, etiquetteM, lireRefM, rapideM, rapideTexteM, valeurM, type RefM } from "../../lib/elements-montage";
+import { afficheM, cheminM, etiquetteM, lireRefM, memeRef, rapideM, rapideTexteM, valeurM, type RefM } from "../../lib/elements-montage";
 import { televerser } from "../../lib/client";
 import { dureeProjet, etatPiste, placerClips } from "../../engine/montage/calcul";
 import type { ProjetMontage } from "../../engine/schema";
@@ -14,6 +14,7 @@ import { Timeline, type Modifier } from "./Timeline";
 import { Inspecteur, type Media, type Onglet, type Son } from "./Inspecteur";
 import { EspaceCouleur, sansEtalonnage, type CibleCouleur } from "./Couleur";
 import { Visionneuse, type ActionVisionneuse, type ChoixVisionneuse } from "./Visionneuse";
+import { collerGroupe, copierGroupe, supprimerGroupe, type PressePapiers } from "./operations";
 import { ajouterClip, insererAuCurseur, couperAuCurseur, motsDesPlans, nouvelId, remplacerParSegments, rognerAuCurseur, round, suivreVoix, supprimerClip } from "./operations";
 import { dureeMedia } from "./medias";
 import { CalqueZones, PLATEFORMES, alerteSousTitres, estVertical, type Plateforme } from "./ZonesSures";
@@ -540,7 +541,27 @@ export default function PageMontage() {
   const surImage = useCallback((f: number) => setFrame(f), []);
   const surLecture = useCallback((v: boolean) => setEnLecture(v), []);
 
-  const choisir = useCallback((r: RefM | null) => setSelection(r), []);
+  // sélection multiple : `selection` est l'élément principal (ses réglages s'affichent), `groupe` tout ce qui est choisi
+  const [groupe, setGroupe] = useState<RefM[]>([]);
+  const choisir = useCallback((r: RefM | null) => {
+    setSelection(r);
+    setGroupe(r ? [r] : []);
+  }, []);
+  /** Ctrl+clic : ajoute ou retire l'élément du groupe. */
+  const basculerGroupe = useCallback((r: RefM) => {
+    setGroupe((g) => (g.some((x) => memeRef(x, r)) ? g.filter((x) => !memeRef(x, r)) : [...g, r]));
+    setSelection(r);
+  }, []);
+  /** Maj+clic : toute la plage entre l'élément principal et celui-ci (même sorte d'élément). */
+  const etendreGroupe = useCallback((r: RefM) => {
+    setSelection((s) => {
+      if (s && s.type === r.type && "index" in s && "index" in r) {
+        const [a, b] = [Math.min(s.index, r.index), Math.max(s.index, r.index)];
+        setGroupe(Array.from({ length: b - a + 1 }, (_, k) => ({ type: r.type, index: a + k }) as RefM));
+      } else setGroupe((g) => [...g.filter((x) => !memeRef(x, r)), r]);
+      return r;
+    });
+  }, []);
 
   /** Coupe au curseur de lecture, ou à l'instant donné (outil Découper de la timeline). */
   const couper = useCallback((instant?: number) => {
@@ -573,6 +594,15 @@ export default function PageMontage() {
   const supprimer = useCallback(() => {
     const s = selection;
     if (!s) return;
+    // plusieurs éléments choisis : tout part d'un coup (une seule étape d'annulation)
+    if (groupe.length > 1) {
+      const n = groupe.length;
+      modifier((p) => supprimerGroupe(p, groupe), `suppr-groupe-${Date.now()}`);
+      setSelection(null);
+      setGroupe([]);
+      setMessage({ t: `${n} éléments supprimés. Ctrl+Z pour revenir.` });
+      return;
+    }
     if (s.type === "clip") modifier((p) => supprimerClip(p, s.index), `suppr-${Date.now()}`);
     else if (s.type === "bruitage") modifier((p) => ({ ...p, bruitages: (p.bruitages ?? []).filter((_, k) => k !== s.index) }), `suppr-${Date.now()}`);
     else if (s.type === "mot") modifier((p) => (p.sousTitres ? { ...p, sousTitres: { ...p.sousTitres, mots: p.sousTitres.mots.filter((_, k) => k !== s.index) } } : p), `suppr-${Date.now()}`);
@@ -581,7 +611,42 @@ export default function PageMontage() {
     else if (s.type === "incrustation") modifier((p) => ({ ...p, incrustations: (p.incrustations ?? []).filter((_, k) => k !== s.index) }), `suppr-${Date.now()}`);
     else return;
     setSelection(null);
-  }, [selection, modifier]);
+    setGroupe([]);
+  }, [selection, groupe, modifier]);
+
+  /** Ctrl+C : copie le groupe choisi (gardé dans ce navigateur : on peut coller dans un autre projet). */
+  const copier = useCallback(() => {
+    const p = courant.current;
+    if (!p) return;
+    const pp = copierGroupe(p, groupe.length ? groupe : selection ? [selection] : []);
+    if (!pp) return;
+    try {
+      localStorage.setItem("studio-presse-papiers", JSON.stringify(pp));
+    } catch {
+      /* trop gros ou stockage indisponible */
+    }
+    const n = pp.clips.length + pp.titres.length + pp.bruitages.length + pp.incrustations.length;
+    setMessage({ t: `${n} élément${n > 1 ? "s" : ""} copié${n > 1 ? "s" : ""}. Ctrl+V pour coller au curseur (même dans un autre projet).` });
+  }, [groupe, selection]);
+  const coller = useCallback(() => {
+    let pp: PressePapiers | null = null;
+    try {
+      pp = JSON.parse(localStorage.getItem("studio-presse-papiers") ?? "null");
+    } catch {
+      pp = null;
+    }
+    if (!pp) return setMessage({ t: "Rien à coller : copie d'abord des plans ou des titres (Ctrl+C)." });
+    const copie = pp;
+    modifier((p) => collerGroupe(p, copie, t), `coller-${Date.now()}`);
+    setMessage({ t: "Collé au curseur." });
+  }, [modifier, t]);
+  /** Ctrl+A : tous les plans. */
+  const toutChoisir = useCallback(() => {
+    const p = courant.current;
+    if (!p?.clips.length) return;
+    setGroupe(p.clips.map((_, i) => ({ type: "clip", index: i }) as RefM));
+    setSelection({ type: "clip", index: 0 });
+  }, []);
 
   const ajouterTitre = useCallback(() => {
     const p = courant.current;
@@ -607,6 +672,15 @@ export default function PageMontage() {
       if (ctrl && (k === "y" || (k === "z" && e.shiftKey))) {
         e.preventDefault();
         retablir();
+      } else if (ctrl && k === "c") {
+        e.preventDefault();
+        copier();
+      } else if (ctrl && k === "v") {
+        e.preventDefault();
+        coller();
+      } else if (ctrl && k === "a") {
+        e.preventDefault();
+        toutChoisir();
       } else if (ctrl && k === "z") {
         e.preventDefault();
         annuler();
@@ -649,7 +723,7 @@ export default function PageMontage() {
     };
     window.addEventListener("keydown", touche);
     return () => window.removeEventListener("keydown", touche);
-  }, [annuler, retablir, basculerLecture, couper, rogner, supprimer, ajouterTitre, allerA, frame, fps]);
+  }, [annuler, retablir, basculerLecture, couper, rogner, supprimer, ajouterTitre, allerA, frame, fps, copier, coller, toutChoisir]);
 
   // ---------------------------------------------------------------- aperçu cliquable
 
@@ -1065,6 +1139,9 @@ export default function PageMontage() {
             enLecture={enLecture}
             selection={selection}
             choisir={choisir}
+            groupe={groupe}
+            basculerGroupe={basculerGroupe}
+            etendreGroupe={etendreGroupe}
             allerA={allerA}
             basculerLecture={basculerLecture}
             modifier={modifier}

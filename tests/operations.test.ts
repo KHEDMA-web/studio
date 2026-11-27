@@ -143,3 +143,23 @@ describe("insertion depuis la visionneuse", () => {
     expect(insererAuCurseur(projet(), 30, { id: "neuf", source: "x.jpg", type: "image", duree: 1 }).index).toBe(2);
   });
 });
+
+describe("sélection multiple", () => {
+  it("supprime plusieurs éléments d'un coup", async () => {
+    const { supprimerGroupe } = await import("../app/montage/operations");
+    const p: ProjetMontage = { ...projet(), titres: [{ id: "t1", debut: 0, fin: 1, texte: "a" }, { id: "t2", debut: 2, fin: 3, texte: "b" }] };
+    const q = supprimerGroupe(p, [{ type: "clip", index: 0 }, { type: "titre", index: 1 }]);
+    expect(q.clips.map((c) => c.id)).toEqual(["plan-2"]);
+    expect(q.titres!.map((t) => t.id)).toEqual(["t1"]);
+  });
+  it("copie puis colle au curseur avec de nouveaux identifiants et les mêmes écarts", async () => {
+    const { copierGroupe, collerGroupe } = await import("../app/montage/operations");
+    const p: ProjetMontage = { ...projet(), titres: [{ id: "t1", debut: 2, fin: 3, texte: "a" }], bruitages: [{ id: "b1", t: 2.5, son: "clic", volume: 1 }] };
+    const pp = copierGroupe(p, [{ type: "clip", index: 1 }, { type: "titre", index: 0 }, { type: "bruitage", index: 0 }])!;
+    const q = collerGroupe(p, pp, 13);
+    expect(q.clips).toHaveLength(3);
+    expect(new Set(q.clips.map((c) => c.id)).size).toBe(3);
+    expect(q.titres![1]).toMatchObject({ debut: 13, fin: 14 });
+    expect(q.bruitages![1].t).toBe(13.5);
+  });
+});

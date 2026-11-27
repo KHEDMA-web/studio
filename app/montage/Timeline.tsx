@@ -54,7 +54,10 @@ const suivre = (e: PE, surMouvement: (dx: number) => void, surFin: (dx: number, 
   window.addEventListener("pointerup", up);
 };
 
-export function Timeline({ projet, frame, enLecture, selection, choisir, allerA, basculerLecture, modifier, couper, supprimer, ajouterTitre, sons }: {
+export function Timeline({ projet, frame, enLecture, selection, choisir: choisirSimple, groupe = [], basculerGroupe, etendreGroupe, allerA, basculerLecture, modifier, couper, supprimer, ajouterTitre, sons }: {
+  groupe?: RefM[];
+  basculerGroupe?: (r: RefM) => void;
+  etendreGroupe?: (r: RefM) => void;
   projet: ProjetMontage;
   frame: number;
   enLecture: boolean;
@@ -192,8 +195,20 @@ export function Timeline({ projet, frame, enLecture, selection, choisir, allerA,
     return meilleur;
   };
 
+  // touches tenues pendant le dernier clic : Ctrl (ou ⌘) ajoute au groupe, Maj étend la sélection
+  const touches = useRef({ ctrl: false, maj: false });
+  /** Choisir un élément en tenant compte de Ctrl / Maj (sélection multiple, comme dans un explorateur de fichiers). */
+  const choisir = (r: RefM | null) => {
+    const m = touches.current;
+    touches.current = { ctrl: false, maj: false };
+    if (r && m.ctrl && basculerGroupe) basculerGroupe(r);
+    else if (r && m.maj && etendreGroupe) etendreGroupe(r);
+    else choisirSimple(r);
+  };
+
   // outil Découper : une fois armé, chaque clic dans un plan le coupe à cet endroit (la lame d'un vrai éditeur)
   const clicDecoupe = (e: PE) => {
+    touches.current = { ctrl: e.ctrlKey || e.metaKey, maj: e.shiftKey };
     if (!decoupe) return;
     if (!(e.target as HTMLElement).closest(".tl-clip")) return;
     e.preventDefault();
@@ -223,7 +238,7 @@ export function Timeline({ projet, frame, enLecture, selection, choisir, allerA,
   for (let s = 0; s <= duree + 2; s += pas) graduations.push(round(s));
 
   const mots = projet.sousTitres?.mots ?? [];
-  const sel = (r: RefM) => memeRef(selection, r);
+  const sel = (r: RefM) => memeRef(selection, r) || groupe.some((g) => memeRef(g, r));
 
   return (
     <div className="carte timeline" style={{ padding: 0 }}>
@@ -247,7 +262,7 @@ export function Timeline({ projet, frame, enLecture, selection, choisir, allerA,
         >
           🧲<span className="libelle"> Aimant</span>
         </button>
-        <button onClick={supprimer} disabled={!selection || !["clip", "bruitage", "mot", "transition", "titre"].includes(selection.type)} title="Supprimer l'élément choisi (Suppr)" aria-label="Supprimer l'élément choisi">🗑<span className="libelle"> Supprimer</span></button>
+        <button onClick={supprimer} disabled={!selection || !["clip", "bruitage", "mot", "transition", "titre", "incrustation"].includes(selection.type)} title={groupe.length > 1 ? `Supprimer les ${groupe.length} éléments choisis (Suppr)` : "Supprimer l'élément choisi (Suppr)"} aria-label="Supprimer l'élément choisi">🗑<span className="libelle"> Supprimer</span></button>
         <button onClick={ajouterTitre} title="Ajouter un titre animé au curseur (T)" aria-label="Ajouter un titre au curseur">+ T<span className="libelle">itre</span></button>
         <details className="raccourcis">
           <summary title="Raccourcis clavier" aria-label="Raccourcis clavier">⌨ ?</summary>
