@@ -16,6 +16,7 @@ import { EspaceCouleur, sansEtalonnage, type CibleCouleur } from "./Couleur";
 import { Visionneuse, type ActionVisionneuse, type ChoixVisionneuse } from "./Visionneuse";
 import { collerGroupe, copierGroupe, styleTitreCharte, supprimerGroupe, type PressePapiers } from "./operations";
 import { trouverCharte } from "../../engine/publications/chartes";
+import { useCommandes } from "../../lib/commandes";
 import { ajouterClip, insererAuCurseur, couperAuCurseur, motsDesPlans, nouvelId, remplacerParSegments, rognerAuCurseur, round, suivreVoix, supprimerClip } from "./operations";
 import { dureeMedia } from "./medias";
 import { CalqueZones, PLATEFORMES, alerteSousTitres, estVertical, type Plateforme } from "./ZonesSures";
@@ -689,6 +690,15 @@ export default function PageMontage() {
       } else if (ctrl && k === "z") {
         e.preventDefault();
         annuler();
+      } else if (ctrl && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+        // point d'intérêt précédent / suivant : repères et bords des plans
+        e.preventDefault();
+        const p = courant.current;
+        if (!p) return;
+        const ici = frame / fps;
+        const points = [0, ...placerClips(p.clips).flatMap((c) => [c.debut, c.fin]), ...(p.reperes ?? []).map((r) => r.t), dureeProjet(p) - 1 / fps];
+        const cible = e.key === "ArrowLeft" ? Math.max(...points.filter((x) => x < ici - 0.5 / fps), 0) : Math.min(...points.filter((x) => x > ici + 0.5 / fps), dureeProjet(p) - 1 / fps);
+        allerA(cible);
       } else if (ctrl) return;
       else if (e.key === " ") {
         e.preventDefault();
@@ -724,15 +734,6 @@ export default function PageMontage() {
           reperes: deja >= 0 ? (p.reperes ?? []).filter((_, i) => i !== deja) : [...(p.reperes ?? []), { t: round(ici) }].sort((a, b) => a.t - b.t),
         }), `repere-${Date.now()}`);
         setMessage({ t: deja >= 0 ? "Repère retiré." : "Repère posé (double-clic dessus pour le nommer). Ctrl+← / Ctrl+→ pour sauter d'un repère ou d'une coupe à l'autre." });
-      } else if (ctrl && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
-        // point d'intérêt précédent / suivant : repères et bords des plans
-        e.preventDefault();
-        const p = courant.current;
-        if (!p) return;
-        const ici = frame / fps;
-        const points = [0, ...placerClips(p.clips).flatMap((c) => [c.debut, c.fin]), ...(p.reperes ?? []).map((r) => r.t), dureeProjet(p) - 1 / fps];
-        const cible = e.key === "ArrowLeft" ? Math.max(...points.filter((x) => x < ici - 0.5 / fps), 0) : Math.min(...points.filter((x) => x > ici + 0.5 / fps), dureeProjet(p) - 1 / fps);
-        allerA(cible);
       } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
         e.preventDefault();
         const n = e.shiftKey ? fps : 1;
@@ -748,6 +749,34 @@ export default function PageMontage() {
     window.addEventListener("keydown", touche);
     return () => window.removeEventListener("keydown", touche);
   }, [annuler, retablir, basculerLecture, couper, rogner, supprimer, ajouterTitre, allerA, frame, fps, copier, coller, toutChoisir, modifier]);
+
+  // ---------------------------------------------------------------- palette de commandes (Ctrl+K)
+  const touche = (key: string, o: KeyboardEventInit = {}) => window.dispatchEvent(new KeyboardEvent("keydown", { key, ...o }));
+  useCommandes("montage", [
+    { id: "lecture", nom: "Lecture / pause", groupe: "Montage", raccourci: "Espace", action: basculerLecture },
+    { id: "couper", nom: "Couper le plan au curseur", groupe: "Montage", raccourci: "S", motsCles: "scinder lame", action: () => couper() },
+    { id: "rogner-debut", nom: "Rogner le début du plan jusqu'au curseur", groupe: "Montage", raccourci: "Q", motsCles: "trim ripple", action: () => touche("q") },
+    { id: "rogner-fin", nom: "Rogner la fin du plan depuis le curseur", groupe: "Montage", raccourci: "W", motsCles: "trim ripple", action: () => touche("w") },
+    { id: "titre", nom: "Ajouter un titre au curseur", groupe: "Montage", raccourci: "T", motsCles: "texte", action: ajouterTitre },
+    { id: "repere", nom: "Poser ou retirer un repère au curseur", groupe: "Montage", raccourci: "M", motsCles: "marqueur marker", action: () => touche("m") },
+    { id: "repere-suivant", nom: "Aller au repère ou à la coupe suivante", groupe: "Montage", raccourci: "Ctrl →", action: () => touche("ArrowRight", { ctrlKey: true }) },
+    { id: "repere-precedent", nom: "Aller au repère ou à la coupe précédente", groupe: "Montage", raccourci: "Ctrl ←", action: () => touche("ArrowLeft", { ctrlKey: true }) },
+    { id: "debut", nom: "Aller au début", groupe: "Montage", raccourci: "Début", action: () => allerA(0) },
+    { id: "tout", nom: "Choisir tous les plans", groupe: "Montage", raccourci: "Ctrl A", action: toutChoisir },
+    { id: "copier", nom: "Copier la sélection", groupe: "Montage", raccourci: "Ctrl C", action: copier },
+    { id: "coller", nom: "Coller au curseur", groupe: "Montage", raccourci: "Ctrl V", action: coller },
+    { id: "supprimer", nom: "Supprimer la sélection", groupe: "Montage", raccourci: "Suppr", action: supprimer },
+    { id: "annuler", nom: "Annuler", groupe: "Montage", raccourci: "Ctrl Z", action: annuler },
+    { id: "retablir", nom: "Rétablir", groupe: "Montage", raccourci: "Ctrl Y", action: retablir },
+    { id: "couleur", nom: "Espace Couleur (étalonnage)", groupe: "Montage", motsCles: "color grading roues courbes", action: () => setEspace("couleur") },
+    { id: "espace-montage", nom: "Espace Montage", groupe: "Montage", action: () => setEspace("montage") },
+    { id: "chat", nom: chatVisible ? "Masquer le chat" : "Afficher le chat", groupe: "Montage", motsCles: "claude", action: basculerChat },
+    { id: "exporter", nom: "Exporter…", groupe: "Montage", motsCles: "rendu mp4 format whatsapp", action: () => { if (menuExport.current) menuExport.current.open = true; } },
+    { id: "projet", nom: "Réglages du projet (format, charte, look)", groupe: "Montage", motsCles: "charte look format", action: () => setSelection(null) },
+    { id: "sous-titres", nom: "Réglages des sous-titres", groupe: "Montage", action: () => setSelection({ type: "sous-titres" }) },
+    { id: "voix", nom: "Réglages de la voix", groupe: "Montage", motsCles: "nettoyer son", action: () => setSelection({ type: "voix" }) },
+    { id: "musique", nom: "Réglages de la musique", groupe: "Montage", action: () => setSelection({ type: "musique" }) },
+  ]);
 
   // ---------------------------------------------------------------- aperçu cliquable
 
@@ -1006,6 +1035,7 @@ export default function PageMontage() {
             </button>
           </div>
         </details>
+        <button className="petit bouton-palette" onClick={() => window.dispatchEvent(new Event("studio-palette"))} title="Palette de commandes : tout le montage au clavier (Ctrl+K)">Ctrl K</button>
         <details className="menu-studio">
           <summary aria-label="Menu du Studio">☰</summary>
           <nav>

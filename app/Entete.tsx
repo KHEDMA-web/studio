@@ -25,6 +25,9 @@ export function Entete({ titre }: { titre: string }) {
             {l.nom}
           </Link>
         ))}
+        <button className="petit bouton-palette" onClick={() => window.dispatchEvent(new Event("studio-palette"))} title="Palette de commandes : tout le Studio au clavier (Ctrl+K)">
+          Ctrl K
+        </button>
       </nav>
     </div>
   );

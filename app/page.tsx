@@ -7,7 +7,7 @@ import { FORMATS_VIDEO, projetVierge } from "./montage/operations";
 import { poids } from "../lib/client";
 
 type Sortie = { fichier: string; url: string; type: "video" | "image"; taille: number; date: number };
-type Entree = { id: string; nom: string; genre: "montage" | "publication" | "modele"; sorte: string; modifie: number; sorties: Sortie[] };
+type Entree = { id: string; nom: string; genre: "montage" | "publication" | "modele"; sorte: string; modifie: number; sorties: Sortie[]; apercu?: { url: string; type: "video" | "image"; t: number } | null; infos?: string };
 type Modele = { id: string; nom: string; duree: number; vignette: string | null };
 
 
@@ -49,6 +49,8 @@ export default function Accueil() {
   const [renomme, setRenomme] = useState<{ id: string; nom: string } | null>(null);
   const [aSupprimer, setASupprimer] = useState<Entree | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [recherche, setRecherche] = useState("");
+  const [tri, setTri] = useState<"recent" | "nom">("recent");
 
   const charger = () => {
     fetch("/api/projets?corbeille=1").then((r) => r.json()).then(setCorbeille).catch(() => setCorbeille([]));
@@ -105,7 +107,12 @@ export default function Accueil() {
 
   if (!entrees) return <main className="page large"><Entete titre="Studio" /><p className="aide">Chargement…</p></main>;
 
-  const vues = entrees.filter((e) => (filtre === "exportes" ? e.sorties.length : filtre === "en-cours" ? !e.sorties.length : true));
+  const sansAccents = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const q = sansAccents(recherche.trim());
+  const vues = entrees
+    .filter((e) => (filtre === "exportes" ? e.sorties.length : filtre === "en-cours" ? !e.sorties.length : true))
+    .filter((e) => !q || sansAccents(`${e.nom} ${e.sorte} ${e.id}`).includes(q))
+    .sort((a, b) => (tri === "nom" ? a.nom.localeCompare(b.nom, "fr") : 0));
   const nbExportes = entrees.filter((e) => e.sorties.length).length;
 
   return (
@@ -168,7 +175,23 @@ export default function Accueil() {
               {{ tout: `Tout (${entrees.length})`, exportes: `Exportés (${nbExportes})`, "en-cours": `Pas encore exportés (${entrees.length - nbExportes})` }[f]}
             </button>
           ))}
-          <button className="petit" style={{ marginLeft: "auto" }} onClick={charger}>Rafraîchir</button>
+          <input
+            type="search"
+            className="biblio-recherche"
+            placeholder="Chercher un projet…"
+            aria-label="Chercher un projet"
+            value={recherche}
+            onChange={(e) => setRecherche(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setRecherche("");
+              if (e.key === "Enter" && vues.length === 1) router.push(vues[0].genre === "modele" ? `/modele?id=${vues[0].id}` : vues[0].genre === "montage" ? `/montage?id=${vues[0].id}` : `/publications?id=${vues[0].id}`);
+            }}
+          />
+          <select aria-label="Trier" value={tri} onChange={(e) => setTri(e.target.value as "recent" | "nom")} style={{ padding: "5px 8px" }}>
+            <option value="recent">Plus récents</option>
+            <option value="nom">Par nom</option>
+          </select>
+          <button className="petit" onClick={charger}>Rafraîchir</button>
         </div>
       )}
 
@@ -189,7 +212,7 @@ export default function Accueil() {
       )}
 
       {vues.length === 0 && !creation && (
-        <p className="aide">Rien encore. Clique « Nouveau projet » pour commencer un montage.</p>
+        <p className="aide">{q ? `Aucun projet ne contient « ${recherche.trim()} ».` : "Rien encore. Clique « Nouveau projet » pour commencer un montage."}</p>
       )}
 
       <div className="biblio">
@@ -207,6 +230,15 @@ export default function Accueil() {
                   ) : (
                     <img src={premiere.url} alt="" />
                   )
+                ) : e.apercu ? (
+                  <>
+                    {e.apercu.type === "video" ? (
+                      <video src={`${e.apercu.url}#t=${e.apercu.t.toFixed(2)}`} preload="metadata" muted playsInline />
+                    ) : (
+                      <img src={e.apercu.url} alt="" loading="lazy" />
+                    )}
+                    <span className="biblio-pastille">pas encore exporté</span>
+                  </>
                 ) : (
                   <div className="biblio-vide">pas encore exporté</div>
                 )}
@@ -228,6 +260,7 @@ export default function Accueil() {
                 <span className="biblio-sorte">{e.sorte}</span>
                 <p className="aide petite" style={{ margin: 0 }}>
                   {premiere ? `${e.sorties.length > 1 ? `${e.sorties.length} fichiers · ` : ""}${poids(premiere.taille)} · ${quand(premiere.date)}` : `Modifié le ${quand(e.modifie)}`}
+                  {e.infos ? <><br />{e.infos}</> : null}
                 </p>
                 {e.sorties.length > 0 && (
                   <div className="ligne" style={{ marginBottom: 0, marginTop: 6 }}>

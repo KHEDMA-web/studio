@@ -567,7 +567,7 @@ code { background: #0f0f12; border: 1px solid var(--bord); border-radius: 5px; p
 
 /* son des rushs dans la timeline */
 .tl-onde-clip { position: absolute; left: 0; right: 0; bottom: 16px; width: 100%; height: 14px; pointer-events: none; opacity: 0.9; }
-.tl-debord { position: absolute; bottom: 16px; height: 14px; pointer-events: none; background: repeating-linear-gradient(90deg, rgba(124,196,255,0.45) 0 3px, transparent 3px 6px); }
+.tl-debord { position: absolute; bottom: 16px; height: 14px; pointer-events: none; z-index: 6; background: repeating-linear-gradient(90deg, rgba(124,196,255,0.45) 0 3px, transparent 3px 6px); }
 .tl-debord.avant { right: 100%; border-left: 2px solid #7cc4ff; }
 .tl-debord.apres { left: 100%; border-right: 2px solid #7cc4ff; }
 .tl-clip { overflow: visible; }
@@ -600,3 +600,26 @@ code { background: #0f0f12; border: 1px solid var(--bord); border-radius: 5px; p
 .charte-nom { font-size: 14px; line-height: 1.1; }
 .charte-pastilles { display: flex; gap: 4px; }
 .charte-pastilles i { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.25); }
+
+/* bibliothèque : recherche et aperçu des projets pas encore exportés */
+.biblio-recherche { margin-left: auto; min-width: 200px !important; flex: 0 1 260px !important; padding: 6px 10px !important; }
+.biblio-vignette { position: relative; overflow: hidden; }
+.biblio-pastille { position: absolute; left: 8px; bottom: 8px; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(0,0,0,0.65); color: var(--doux); backdrop-filter: blur(4px); }
+.biblio-item { transition: transform .15s ease, border-color .15s ease; }
+.biblio-item:hover { transform: translateY(-2px); border-color: rgba(255,255,255,0.18); }
+
+/* palette de commandes (Ctrl+K) */
+.palette-fond { position: fixed; inset: 0; z-index: 1000; background: rgba(5,5,8,0.55); backdrop-filter: blur(3px); display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; animation: palette-fond .12s ease-out; }
+.palette { width: min(620px, calc(100vw - 32px)); max-height: 70vh; display: flex; flex-direction: column; border-radius: 14px; background: #17171c; border: 1px solid #2e2e36; box-shadow: 0 30px 80px rgba(0,0,0,0.6); overflow: hidden; animation: palette-entree .16s cubic-bezier(.2,.9,.3,1.2); }
+.palette-champ { min-width: 0 !important; border: 0 !important; border-bottom: 1px solid #2a2a31 !important; border-radius: 0 !important; background: transparent !important; padding: 16px 18px !important; font-size: 16px !important; outline: none; }
+.palette-liste { overflow-y: auto; padding: 6px; }
+.palette-groupe { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--doux); padding: 10px 10px 4px; }
+.palette-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+.palette-item.actif { background: color-mix(in srgb, var(--accent) 18%, transparent); color: #fff; }
+.palette-item kbd { font: 11px/1 ui-monospace, monospace; color: var(--doux); background: #23232a; border: 1px solid #33333b; border-radius: 5px; padding: 4px 6px; white-space: nowrap; }
+.palette-pied { font-size: 11px; color: var(--doux); padding: 8px 14px; border-top: 1px solid #2a2a31; }
+.bouton-palette { font: 11px/1 ui-monospace, monospace !important; color: var(--doux) !important; padding: 6px 8px !important; }
+@keyframes palette-fond { from { opacity: 0; } }
+@keyframes palette-entree { from { opacity: 0; transform: translateY(-8px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .palette, .palette-fond { animation: none; } }
+.tl-debord { background: repeating-linear-gradient(135deg, rgba(124,196,255,0.9) 0 3px, rgba(15,25,40,0.85) 3px 7px); border-radius: 3px; box-shadow: 0 0 0 1px rgba(0,0,0,0.5); }

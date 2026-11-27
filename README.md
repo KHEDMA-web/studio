@@ -85,3 +85,16 @@ sous-titres animés, audio (ElevenLabs, Openverse, earshot). Tout tourne sur ton
   les deux marchent sans `npx` ni guillemets. Le Python utilisé est `STUDIO_PYTHON` (fichier `.env.local`), sinon `py`.
 - Les outils Python tournent en UTF-8 (accents des sous-titres, emojis dans les titres).
 Licences des composants : `NOTICE.md`.
+
+
+## Nouveautés de l'éditeur
+- **Palette de commandes** : Ctrl+K partout (commandes de la page, pages, projets).
+- **Son des rushs** : forme d'onde sur chaque plan vidéo (calculée par ffmpeg, en cache dans `.studio/ondes`),
+  J-cut / L-cut (« Son avant / après »), « ✨ Nettoyer » la voix d'un rush ou de la piste Voix, sans crédits.
+- **Repères** : M pose ou retire un repère ; double-clic pour le nommer, clic droit pour le retirer ;
+  Ctrl+← / Ctrl+→ sautent d'un repère ou d'une coupe à l'autre.
+- **Arrêt sur image** et **lecture à l'envers** dans les réglages d'un plan vidéo.
+- **Export** : plusieurs formats d'un coup (9:16, 4:5, 1:1, 16:9 — recadrage au centre), file d'attente
+  (un rendu à la fois). En ligne de commande : `exporter.py montage --projet … -o … --format 1080x1350`.
+- **Charte** : panneau Projet, un clic habille look, sous-titres et titres.
+- **Bibliothèque** : recherche (Entrée ouvre s'il ne reste qu'un projet), tri, aperçu des projets pas encore exportés.

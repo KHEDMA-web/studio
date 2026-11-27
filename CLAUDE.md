@@ -47,6 +47,11 @@ avec Remotion ; les traitements média passent par les outils Python du dossier 
 - Images clés : `clips[i].cles[]` {t (s depuis le début du plan), zoom, x, y} remplacent zoomDebut/zoomFin ;
   `voix.niveaux[]` / `musique.niveaux[]` {t (s sur la timeline), v (1 = inchangé)} pour baisser ou remonter le son.
 - Montage par le texte : quand `sousTitres.source` vaut "plans", effacer des mots dans la vue Texte coupe aussi la vidéo.
+- Son des plans : `clips[i].sonAvant` / `sonApres` (secondes) = J-cut / L-cut, le son déborde sur les voisins.
+- `reperes[]` {t, nom?, couleur?} : repères de la timeline (touche M). `charte` : id de la charte appliquée
+  (les nouveaux titres en prennent police et couleurs ; `appliquerCharte` dans `app/montage/operations.ts`).
+- Fabriqués par ffmpeg à côté du rush (`/api/plan`, `/api/son`) : « rush (image 1,20 s).png » (arrêt sur image),
+  « rush (envers a-b s).mp4 » (lecture inversée), « rush (voix propre).wav|mp4 » (nettoyage local, gratuit).
 - `mode` : `montage` (rushs seuls), `mixte` (rushs + titres), `motion` (titres seuls, sans plan).
 - `voix`, `musique` {fichier, debut, entree, duree, muet, volume, sousVoix, fonduEntree, fonduSortie} —
   `entree` coupe le début du fichier, `duree` coupe la fin ; `bruitages[]` {t, son | fichier, volume}.

@@ -15,7 +15,12 @@ type Entree = {
   sorte: string; // « Montage », « Story », « Post », « Carrousel »…
   modifie: number;
   sorties: Sortie[];
+  // pour un projet pas encore exporté : sa première image, et de quoi le décrire
+  apercu?: { url: string; type: "video" | "image"; t: number } | null;
+  infos?: string;
 };
+
+const enc = (chemin: string) => "/" + chemin.split("/").map(encodeURIComponent).join("/");
 
 const typeDe = (f: string): "video" | "image" | null =>
   /\.(mp4|mov|webm|m4v)$/i.test(f) ? "video" : /\.(png|jpe?g|webp)$/i.test(f) ? "image" : null;
@@ -72,7 +77,15 @@ export async function GET() {
       } catch {
         continue;
       }
-      let d: { nom?: string; mode?: string; type?: string } = {};
+      let d: {
+        nom?: string;
+        mode?: string;
+        type?: string;
+        format?: { largeur: number; hauteur: number };
+        clips?: { source: string; type: "video" | "image"; duree: number; entree?: number; vitesse?: number }[];
+        titres?: unknown[];
+        diapos?: { photo?: string }[];
+      } = {};
       try {
         d = JSON.parse(brut);
       } catch {
@@ -92,7 +105,19 @@ export async function GET() {
               ? "Carrousel"
               : "Post";
       const l = (parId.get(id) ?? []).sort((a, b) => b.date - a.date);
-      entrees.push({ id, nom: d.nom ?? id, genre, sorte, modifie: st.mtimeMs, sorties: l });
+      const premier = d.clips?.[0];
+      const photo = d.diapos?.find((x) => x.photo)?.photo;
+      const apercu = premier
+        ? { url: enc(premier.source), type: premier.type, t: (premier.entree ?? 0) + Math.min(0.5, premier.duree / 2) }
+        : photo
+          ? { url: enc(photo), type: "image" as const, t: 0 }
+          : null;
+      const duree = (d.clips ?? []).reduce((s, c) => s + c.duree, 0);
+      const ratio = d.format ? (d.format.largeur === d.format.hauteur ? "1:1" : d.format.largeur > d.format.hauteur ? "horizontal" : "vertical") : "";
+      const infos = genre === "montage"
+        ? [d.clips?.length ? `${d.clips.length} plan${d.clips.length > 1 ? "s" : ""}` : null, duree ? `${Math.round(duree)} s` : null, d.titres?.length ? `${d.titres.length} titre${d.titres.length > 1 ? "s" : ""}` : null, ratio].filter(Boolean).join(" · ")
+        : genre === "publication" && d.diapos ? `${d.diapos.length} diapo${d.diapos.length > 1 ? "s" : ""}` : undefined;
+      entrees.push({ id, nom: d.nom ?? id, genre, sorte, modifie: st.mtimeMs, sorties: l, apercu, infos });
     }
   }
 
