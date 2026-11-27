@@ -1,0 +1,13 @@
+# Outils Python du Studio (python 3.10+ et ffmpeg requis)
+numpy
+scikit-image
+colour-science
+pillow
+requests
+faster-whisper
+scenedetect[opencv]
+auto-editor
+earshot @ git+https://github.com/Leonxlnx/earshot
+# Optionnels (plus rapides avec une carte NVIDIA) :
+# demucs            # isoler la voix en local
+# whisperx          # sous-titres encore plus précis

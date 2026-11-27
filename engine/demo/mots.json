@@ -1,0 +1,112 @@
+[
+ {
+  "texte": "Bonjour",
+  "debut": 0.1,
+  "fin": 0.42
+ },
+ {
+  "texte": "et",
+  "debut": 0.42,
+  "fin": 1.0
+ },
+ {
+  "texte": "bienvenue!",
+  "debut": 1.0,
+  "fin": 1.96
+ },
+ {
+  "texte": "Nous",
+  "debut": 2.01,
+  "fin": 2.12
+ },
+ {
+  "texte": "avons",
+  "debut": 2.12,
+  "fin": 2.34
+ },
+ {
+  "texte": "préparé",
+  "debut": 2.34,
+  "fin": 2.82
+ },
+ {
+  "texte": "une",
+  "debut": 2.82,
+  "fin": 2.94
+ },
+ {
+  "texte": "sélection",
+  "debut": 3.05,
+  "fin": 3.38
+ },
+ {
+  "texte": "d'idées",
+  "debut": 3.38,
+  "fin": 3.84
+ },
+ {
+  "texte": "pour",
+  "debut": 3.98,
+  "fin": 4.04
+ },
+ {
+  "texte": "faire",
+  "debut": 4.04,
+  "fin": 4.22
+ },
+ {
+  "texte": "rayonner",
+  "debut": 4.22,
+  "fin": 4.62
+ },
+ {
+  "texte": "votre",
+  "debut": 4.62,
+  "fin": 4.84
+ },
+ {
+  "texte": "lieu,",
+  "debut": 4.84,
+  "fin": 5.24
+ },
+ {
+  "texte": "vidéo,",
+  "debut": 5.64,
+  "fin": 6.04
+ },
+ {
+  "texte": "réseaux",
+  "debut": 6.42,
+  "fin": 6.6
+ },
+ {
+  "texte": "sociaux,",
+  "debut": 6.6,
+  "fin": 6.92
+ },
+ {
+  "texte": "digitales",
+  "debut": 7.24,
+  "fin": 8.14
+ },
+ {
+  "texte": "et",
+  "debut": 8.21,
+  "fin": 8.3
+ },
+ {
+  "texte": "expériences",
+  "debut": 8.3,
+  "fin": 9.02
+ },
+ {
+  "texte": "sur",
+  "debut": 9.17,
+  "fin": 9.28
+ },
+ {
+  "texte": "place.",
+  "debut": 9.28,
+  "fin": 9.6
+ }
+]

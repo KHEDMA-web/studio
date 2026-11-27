@@ -1,0 +1,18 @@
+DOSSIER DES MÉDIAS DU STUDIO
+============================
+
+Range ici tes rushs, photos et sons : le Studio les affiche tout seul
+dans l'onglet « Médias » de l'éditeur de montage.
+
+- Vidéos : mp4, mov, webm, m4v, mkv
+- Photos : jpg, png, webp, gif, avif
+- Sons   : wav, mp3, m4a, aac, ogg, flac, opus
+
+Tu peux créer des sous-dossiers (un par tournage, par client…) :
+ils apparaissent dans la liste « Dossier » de l'onglet Médias.
+
+La liste se met à jour quand tu reviens sur la fenêtre du Studio
+(ou avec le bouton « Rafraîchir »).
+
+Attention : si tu renommes ou déplaces un fichier déjà utilisé dans un
+montage, ce montage ne le trouvera plus. Renomme-le avant de t'en servir.

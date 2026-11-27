@@ -1,0 +1,203 @@
+{
+ "id": "demo-montage",
+ "nom": "Démo montage (looks, transitions, sous-titres)",
+ "mode": "montage",
+ "format": {
+  "largeur": 1080,
+  "hauteur": 1920,
+  "fps": 30
+ },
+ "clips": [
+  {
+   "id": "plan-1",
+   "source": "echantillons/paysage.jpg",
+   "type": "image",
+   "duree": 3.2,
+   "cadrage": {
+    "zoomDebut": 1,
+    "zoomFin": 1.12,
+    "x": -0.2
+   },
+   "transition": {
+    "type": "CrossWarp",
+    "duree": 0.6
+   }
+  },
+  {
+   "id": "plan-2",
+   "source": "projets/demo-montage/barbacane-v3.mp4",
+   "type": "video",
+   "duree": 3.4,
+   "entree": 6,
+   "volume": 0,
+   "transition": {
+    "type": "WhipPan",
+    "duree": 0.5
+   }
+  },
+  {
+   "id": "plan-3",
+   "source": "echantillons/coffee.png",
+   "type": "image",
+   "duree": 2.8,
+   "cadrage": {
+    "zoomDebut": 1.15,
+    "zoomFin": 1,
+    "x": 0.2
+   },
+   "correction": {
+    "exposition": 0.1
+   },
+   "transition": {
+    "type": "Dreamy",
+    "duree": 0.7
+   }
+  },
+  {
+   "id": "plan-4",
+   "source": "echantillons/rocket.png",
+   "type": "image",
+   "duree": 2.45,
+   "cadrage": {
+    "zoomDebut": 1,
+    "zoomFin": 1.08
+   }
+  }
+ ],
+ "etalonnage": {
+  "look": "kodachrome",
+  "intensite": 0.85
+ },
+ "sousTitres": {
+  "mots": [
+   {
+    "texte": "Bonjour",
+    "debut": 0.1,
+    "fin": 0.42
+   },
+   {
+    "texte": "et",
+    "debut": 0.42,
+    "fin": 1
+   },
+   {
+    "texte": "bienvenue!",
+    "debut": 1,
+    "fin": 1.96
+   },
+   {
+    "texte": "Nous",
+    "debut": 2.01,
+    "fin": 2.12
+   },
+   {
+    "texte": "avons",
+    "debut": 2.12,
+    "fin": 2.34
+   },
+   {
+    "texte": "préparé",
+    "debut": 2.34,
+    "fin": 2.82
+   },
+   {
+    "texte": "une",
+    "debut": 2.82,
+    "fin": 2.94
+   },
+   {
+    "texte": "sélection",
+    "debut": 3.05,
+    "fin": 3.38
+   },
+   {
+    "texte": "d'idées",
+    "debut": 3.38,
+    "fin": 3.84
+   },
+   {
+    "texte": "pour",
+    "debut": 3.98,
+    "fin": 4.04
+   },
+   {
+    "texte": "faire",
+    "debut": 4.04,
+    "fin": 4.22
+   },
+   {
+    "texte": "rayonner",
+    "debut": 4.22,
+    "fin": 4.62
+   },
+   {
+    "texte": "votre",
+    "debut": 4.62,
+    "fin": 4.84
+   },
+   {
+    "texte": "lieu,",
+    "debut": 4.84,
+    "fin": 5.24
+   },
+   {
+    "texte": "vidéo,",
+    "debut": 5.64,
+    "fin": 6.04
+   },
+   {
+    "texte": "réseaux",
+    "debut": 6.42,
+    "fin": 6.6
+   },
+   {
+    "texte": "sociaux,",
+    "debut": 6.6,
+    "fin": 6.92
+   },
+   {
+    "texte": "digitales",
+    "debut": 7.24,
+    "fin": 8.14
+   },
+   {
+    "texte": "et",
+    "debut": 8.21,
+    "fin": 8.3
+   },
+   {
+    "texte": "expériences",
+    "debut": 8.3,
+    "fin": 9.02
+   },
+   {
+    "texte": "sur",
+    "debut": 9.17,
+    "fin": 9.28
+   },
+   {
+    "texte": "place.",
+    "debut": 9.28,
+    "fin": 9.6
+   }
+  ],
+  "style": "hormozi",
+  "motsCles": [
+   "vidéo",
+   "digital"
+  ]
+ },
+ "voix": {
+  "fichier": "projets/demo-montage/voix.wav",
+  "debut": 0,
+  "volume": 0.9,
+  "fonduSortie": 0.2
+ },
+ "musique": {
+  "fichier": "projets/demo-montage/musique.wav",
+  "volume": 0.55,
+  "fonduSortie": 0.6,
+  "sousVoix": 0.2
+ },
+ "bruitages": []
+}

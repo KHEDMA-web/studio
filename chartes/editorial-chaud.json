@@ -1,0 +1,53 @@
+{
+ "id": "editorial-chaud",
+ "nom": "Éditorial chaud",
+ "description": "Papier chaud, serif élégant, terre cuite. Restaurant, hôtellerie, mode.",
+ "couleurs": {
+  "fond": "#f3ebe0",
+  "fond2": "#e6d8c6",
+  "surface": "#fbf7f1",
+  "texte": "#2a211a",
+  "doux": "#8b7766",
+  "accent": "#a5532e",
+  "surAccent": "#fbf7f1",
+  "voile": "rgba(42,33,26,0.5)"
+ },
+ "polices": {
+  "titre": {
+   "famille": "DM Serif Display",
+   "graisse": 400,
+   "majuscules": false,
+   "interlettrage": "-0.01em",
+   "hauteur": 1.02
+  },
+  "texte": {
+   "famille": "Inter",
+   "graisse": 600
+  },
+  "accent": {
+   "famille": "DM Serif Display",
+   "graisse": 400,
+   "style": "normal"
+  }
+ },
+ "forme": {
+  "rayon": 4,
+  "bordure": 0,
+  "grain": 0.05
+ },
+ "photo": {
+  "look": "ambre-chaud",
+  "intensite": 0.55
+ },
+ "sousTitres": "editorial",
+ "mouvement": {
+  "personnalite": "premium",
+  "entree": "masque",
+  "ressort": {
+   "damping": 22,
+   "stiffness": 90,
+   "mass": 1
+  },
+  "decalage": 0.14
+ }
+}

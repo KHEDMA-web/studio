@@ -1,0 +1,52 @@
+{
+ "id": "studio-clair",
+ "nom": "Studio clair",
+ "description": "Fond crème lumineux, encre presque noire, accent or. Premium, calme, keynote.",
+ "couleurs": {
+  "fondCentre": "#fffdf9",
+  "fondMilieu": "#f4eee5",
+  "fondBord": "#e7ddcf",
+  "encre": "#17120e",
+  "accent": "#b0812b",
+  "accentClair": "#f0c36a",
+  "carte": "#fbf7f1",
+  "ombre": "rgba(70,45,20,0.32)",
+  "halo": "rgba(240,190,100,0.55)"
+ },
+ "polices": {
+  "titre": {
+   "famille": "Inter",
+   "graisse": 800,
+   "taille": 88
+  },
+  "accent": {
+   "famille": "Cormorant",
+   "style": "italic",
+   "graisse": 500
+  },
+  "surtitre": {
+   "famille": "Inter",
+   "graisse": 600,
+   "taille": 30,
+   "espacement": "0.32em"
+  }
+ },
+ "mouvement": {
+  "personnalite": "premium",
+  "entree": "flou",
+  "dureeSortie": 0.14,
+  "ressortEntree": {
+   "w": 22,
+   "z": 1
+  }
+ },
+ "son": {
+  "musique": "tech house énergique ~123 BPM, drop sur le grand moment",
+  "bruitages": "clics, notes accordées, whoosh, carillon"
+ },
+ "aEviter": [
+  "doigt à l'écran",
+  "rebonds exagérés",
+  "lueurs sur l'interface"
+ ]
+}

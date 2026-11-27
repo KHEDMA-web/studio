@@ -1,0 +1,18 @@
+node_modules/
+.next/
+# réglages locaux (clé ElevenLabs) et dossiers de travail du chat : ne jamais versionner
+.studio/
+# chemin du Python de cette machine
+.env.local
+exports/
+public/uploads/
+public/exports/
+tsconfig.tsbuildinfo
+next-env.d.ts
+projects/*/.historique/
+projects/*/.cache/
+# projets supprimés depuis la bibliothèque
+projects/.corbeille/
+# rushs, photos et sons d'Anis (lourds, personnels)
+public/medias/*
+!public/medias/LISEZ-MOI.txt

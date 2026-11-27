@@ -1,0 +1,53 @@
+{
+ "id": "studio-clair",
+ "nom": "Studio clair",
+ "description": "Crème lumineux, encre presque noire, accent or. Premium et calme.",
+ "couleurs": {
+  "fond": "#fbf6ee",
+  "fond2": "#efe5d6",
+  "surface": "#fffdf9",
+  "texte": "#17120e",
+  "doux": "#7a6d60",
+  "accent": "#b0812b",
+  "surAccent": "#fffdf9",
+  "voile": "rgba(23,18,14,0.55)"
+ },
+ "polices": {
+  "titre": {
+   "famille": "Inter",
+   "graisse": 800,
+   "majuscules": false,
+   "interlettrage": "-0.03em",
+   "hauteur": 1.0
+  },
+  "texte": {
+   "famille": "Inter",
+   "graisse": 600
+  },
+  "accent": {
+   "famille": "Cormorant",
+   "graisse": 500,
+   "style": "italic"
+  }
+ },
+ "forme": {
+  "rayon": 34,
+  "bordure": 0,
+  "grain": 0.03
+ },
+ "photo": {
+  "look": "pellicule-tirage",
+  "intensite": 0.45
+ },
+ "sousTitres": "editorial",
+ "mouvement": {
+  "personnalite": "premium",
+  "entree": "flou",
+  "ressort": {
+   "damping": 20,
+   "stiffness": 110,
+   "mass": 1
+  },
+  "decalage": 0.12
+ }
+}

@@ -1,0 +1,53 @@
+{
+ "id": "retro-70",
+ "nom": "Rétro 70",
+ "description": "Crème, brique et vert sapin, grain de pellicule. Cafés, vinyles, lifestyle.",
+ "couleurs": {
+  "fond": "#f2e3c6",
+  "fond2": "#e8d2a8",
+  "surface": "#fbf1dc",
+  "texte": "#3b2416",
+  "doux": "#8a6a4c",
+  "accent": "#d9622b",
+  "surAccent": "#fbf1dc",
+  "accent2": "#2f6f5e",
+  "voile": "rgba(59,36,22,0.5)"
+ },
+ "polices": {
+  "titre": {
+   "famille": "Anton",
+   "graisse": 400,
+   "majuscules": true,
+   "interlettrage": "0.01em",
+   "hauteur": 0.95
+  },
+  "texte": {
+   "famille": "Poppins",
+   "graisse": 700
+  },
+  "accent": {
+   "famille": "Permanent Marker",
+   "graisse": 400
+  }
+ },
+ "forme": {
+  "rayon": 999,
+  "bordure": 0,
+  "grain": 0.09
+ },
+ "photo": {
+  "look": "vintage-70",
+  "intensite": 0.7
+ },
+ "sousTitres": "hype",
+ "mouvement": {
+  "personnalite": "playful",
+  "entree": "glisse",
+  "ressort": {
+   "damping": 14,
+   "stiffness": 140,
+   "mass": 0.8
+  },
+  "decalage": 0.1
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "id": "brut-minimal",
+ "nom": "Brut minimal",
+ "description": "Blanc, noir, un orange. Typo massive, coupes sèches. Tech, archi, portfolio.",
+ "couleurs": {
+  "fond": "#ffffff",
+  "fond2": "#f1f1f1",
+  "surface": "#ffffff",
+  "texte": "#0a0a0a",
+  "doux": "#6b6b6b",
+  "accent": "#ff4d00",
+  "surAccent": "#ffffff",
+  "voile": "rgba(10,10,10,0.5)"
+ },
+ "polices": {
+  "titre": {
+   "famille": "Montserrat",
+   "graisse": 900,
+   "majuscules": true,
+   "interlettrage": "-0.04em",
+   "hauteur": 0.9
+  },
+  "texte": {
+   "famille": "Inter",
+   "graisse": 600
+  },
+  "accent": {
+   "famille": "Montserrat",
+   "graisse": 900
+  }
+ },
+ "forme": {
+  "rayon": 0,
+  "bordure": 0,
+  "grain": 0
+ },
+ "photo": {
+  "look": "desature",
+  "intensite": 0.8
+ },
+ "sousTitres": "classique",
+ "mouvement": {
+  "personnalite": "corporate",
+  "entree": "coupe",
+  "ressort": {
+   "damping": 30,
+   "stiffness": 300,
+   "mass": 0.5
+  },
+  "decalage": 0.1
+ }
+}

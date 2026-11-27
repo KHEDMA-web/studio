@@ -1,0 +1,42 @@
+{
+ "id": "demo-story",
+ "nom": "Story soirée jazz (démo)",
+ "type": "story",
+ "format": "story",
+ "charte": "nuit-neon",
+ "compte": "@maisonsable",
+ "animee": true,
+ "dureeDiapo": 5,
+ "diapos": [
+  {
+   "id": "d-evenement",
+   "gabarit": "evenement",
+   "surtitre": "Jeudi live",
+   "titre": "Soirée *live* & cocktails",
+   "date": {
+    "jour": "28",
+    "mois": "nov.",
+    "heure": "21 h"
+   },
+   "lieu": "Maison Sable, Alger",
+   "bouton": "Réserver une table",
+   "photo": "echantillons/concert.jpg"
+  },
+  {
+   "id": "d-chiffre",
+   "gabarit": "chiffre",
+   "surtitre": "Ce jeudi",
+   "chiffre": "80",
+   "legende": "places *seulement*",
+   "texte": "Réservation conseillée."
+  },
+  {
+   "id": "d-appel",
+   "gabarit": "appel",
+   "surtitre": "On vous attend",
+   "titre": "Réservez votre *table*",
+   "texte": "Lien en bio ou par message.",
+   "bouton": "Réserver"
+  }
+ ]
+}

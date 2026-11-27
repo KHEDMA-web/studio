@@ -1,0 +1,369 @@
+[
+  {
+    "id": "teal-orange",
+    "nom": "Teal & orange",
+    "categorie": "Cinéma",
+    "description": "Ombres bleu canard, peaux et lumières orangées : le look blockbuster.",
+    "extras": {
+      "vignette": 0.2,
+      "grain": 0.04
+    },
+    "numero": 1,
+    "fichier": "looks/teal-orange.cube"
+  },
+  {
+    "id": "cross-process",
+    "nom": "Cross-processed",
+    "categorie": "Cinéma",
+    "description": "Pellicule développée dans le mauvais bain : hautes lumières jaune-vert, ombres bleues.",
+    "extras": {
+      "grain": 0.06,
+      "vignette": 0.25
+    },
+    "numero": 2,
+    "fichier": "looks/cross-process.cube"
+  },
+  {
+    "id": "desature",
+    "nom": "Désaturé",
+    "categorie": "Tons",
+    "description": "Couleurs retenues, image sobre et réaliste.",
+    "extras": {
+      "grain": 0.03
+    },
+    "numero": 3,
+    "fichier": "looks/desature.cube"
+  },
+  {
+    "id": "technicolor",
+    "nom": "Technicolor",
+    "categorie": "Cinéma",
+    "description": "Trichromie des années 50 : rouges profonds, primaires éclatantes.",
+    "extras": {
+      "grain": 0.03
+    },
+    "numero": 4,
+    "fichier": "looks/technicolor.cube"
+  },
+  {
+    "id": "duotone",
+    "nom": "Duotone",
+    "categorie": "Palettes",
+    "description": "Deux couleurs seulement : bleu nuit dans les ombres, pêche dans les lumières.",
+    "extras": {},
+    "numero": 5,
+    "fichier": "looks/duotone.cube"
+  },
+  {
+    "id": "lavis-rouge",
+    "nom": "Lavis rouge",
+    "categorie": "Teintes",
+    "description": "Toute l'image baigne dans le rouge : tension, danger, club.",
+    "extras": {
+      "vignette": 0.35
+    },
+    "numero": 6,
+    "fichier": "looks/lavis-rouge.cube"
+  },
+  {
+    "id": "sans-blanchiment",
+    "nom": "Sans blanchiment",
+    "categorie": "Cinéma",
+    "description": "Bleach bypass : contraste dur, couleurs lavées, aspect métallique.",
+    "extras": {
+      "grain": 0.05
+    },
+    "numero": 7,
+    "fichier": "looks/sans-blanchiment.cube"
+  },
+  {
+    "id": "hyper-sature",
+    "nom": "Hyper-saturé",
+    "categorie": "Tons",
+    "description": "Couleurs poussées au maximum sans brûler les aplats.",
+    "extras": {},
+    "numero": 8,
+    "fichier": "looks/hyper-sature.cube"
+  },
+  {
+    "id": "negatif-couleur",
+    "nom": "Négatif couleur",
+    "categorie": "Effets spéciaux",
+    "description": "Image inversée avec le masque orangé d'une pellicule négative.",
+    "extras": {},
+    "numero": 9,
+    "fichier": "looks/negatif-couleur.cube"
+  },
+  {
+    "id": "ambre-chaud",
+    "nom": "Ambre chaud",
+    "categorie": "Teintes",
+    "description": "Lumière dorée de fin de journée, chaleureuse et douce.",
+    "extras": {
+      "vignette": 0.2,
+      "halo": 0.15
+    },
+    "numero": 10,
+    "fichier": "looks/ambre-chaud.cube"
+  },
+  {
+    "id": "pastel",
+    "nom": "Pastel",
+    "categorie": "Palettes",
+    "description": "Noirs levés, contraste doux, teintes rose et lavande.",
+    "extras": {},
+    "numero": 11,
+    "fichier": "looks/pastel.cube"
+  },
+  {
+    "id": "bleu-froid",
+    "nom": "Bleu froid",
+    "categorie": "Teintes",
+    "description": "Ambiance froide et clinique, ombres bleues.",
+    "extras": {
+      "vignette": 0.2
+    },
+    "numero": 12,
+    "fichier": "looks/bleu-froid.cube"
+  },
+  {
+    "id": "vert-matrix",
+    "nom": "Vert Matrix",
+    "categorie": "Teintes",
+    "description": "Vert numérique dans toute l'image, contraste froid.",
+    "extras": {
+      "grain": 0.04,
+      "vignette": 0.35
+    },
+    "numero": 13,
+    "fichier": "looks/vert-matrix.cube"
+  },
+  {
+    "id": "teinte-jaune",
+    "nom": "Teinte jaune",
+    "categorie": "Teintes",
+    "description": "Dominante jaune chaude et poussiéreuse.",
+    "extras": {
+      "grain": 0.04
+    },
+    "numero": 14,
+    "fichier": "looks/teinte-jaune.cube"
+  },
+  {
+    "id": "high-key",
+    "nom": "High-key aérien",
+    "categorie": "Tons",
+    "description": "Lumineux, aéré, presque surexposé : mode, beauté, lifestyle.",
+    "extras": {
+      "halo": 0.3
+    },
+    "numero": 15,
+    "fichier": "looks/high-key.cube"
+  },
+  {
+    "id": "lavis-magenta",
+    "nom": "Lavis magenta",
+    "categorie": "Teintes",
+    "description": "Dominante magenta, néons et nuits urbaines.",
+    "extras": {
+      "vignette": 0.3
+    },
+    "numero": 16,
+    "fichier": "looks/lavis-magenta.cube"
+  },
+  {
+    "id": "complementaire",
+    "nom": "Palette complémentaire",
+    "categorie": "Palettes",
+    "description": "Toutes les teintes tirées vers l'or et le bleu violet, deux pôles opposés.",
+    "extras": {},
+    "numero": 17,
+    "fichier": "looks/complementaire.cube"
+  },
+  {
+    "id": "analogue",
+    "nom": "Palette analogue",
+    "categorie": "Palettes",
+    "description": "Teintes voisines rouge-orange-jaune, harmonie chaude.",
+    "extras": {},
+    "numero": 18,
+    "fichier": "looks/analogue.cube"
+  },
+  {
+    "id": "monochrome",
+    "nom": "Palette monochrome",
+    "categorie": "Palettes",
+    "description": "Une seule teinte (bleu acier) déclinée en valeurs.",
+    "extras": {},
+    "numero": 19,
+    "fichier": "looks/monochrome.cube"
+  },
+  {
+    "id": "virage-partiel",
+    "nom": "Split toning",
+    "categorie": "Palettes",
+    "description": "Ombres bleues, hautes lumières orangées, couleurs d'origine gardées.",
+    "extras": {},
+    "numero": 20,
+    "fichier": "looks/virage-partiel.cube"
+  },
+  {
+    "id": "noirs-ecrases",
+    "nom": "Noirs écrasés",
+    "categorie": "Tons",
+    "description": "Ombres bouchées, contraste fort, image dense.",
+    "extras": {
+      "vignette": 0.25
+    },
+    "numero": 21,
+    "fichier": "looks/noirs-ecrases.cube"
+  },
+  {
+    "id": "noirs-leves",
+    "nom": "Noirs levés",
+    "categorie": "Tons",
+    "description": "Noirs délavés façon matte, rendu doux et nostalgique.",
+    "extras": {
+      "grain": 0.04
+    },
+    "numero": 22,
+    "fichier": "looks/noirs-leves.cube"
+  },
+  {
+    "id": "pellicule-tirage",
+    "nom": "Émulation tirage film",
+    "categorie": "Cinéma",
+    "description": "Copie d'exploitation cinéma : pied et épaule doux, ombres cyan, lumières chaudes.",
+    "extras": {
+      "grain": 0.05,
+      "halo": 0.15,
+      "couleurHalo": "#ff6a3d"
+    },
+    "numero": 23,
+    "fichier": "looks/pellicule-tirage.cube"
+  },
+  {
+    "id": "kodachrome",
+    "nom": "Kodachrome",
+    "categorie": "Cinéma",
+    "description": "Rouges et jaunes intenses, bleus profonds, contraste riche.",
+    "extras": {
+      "grain": 0.05
+    },
+    "numero": 24,
+    "fichier": "looks/kodachrome.cube"
+  },
+  {
+    "id": "verts-fuji",
+    "nom": "Verts Fuji",
+    "categorie": "Cinéma",
+    "description": "Verts tirés vers le cyan, peaux rosées, douceur japonaise.",
+    "extras": {
+      "grain": 0.04
+    },
+    "numero": 25,
+    "fichier": "looks/verts-fuji.cube"
+  },
+  {
+    "id": "nuit-americaine",
+    "nom": "Nuit américaine",
+    "categorie": "Effets spéciaux",
+    "description": "Day for night : une scène de jour transformée en nuit bleutée.",
+    "extras": {
+      "vignette": 0.4,
+      "grain": 0.04
+    },
+    "numero": 26,
+    "fichier": "looks/nuit-americaine.cube"
+  },
+  {
+    "id": "infrarouge",
+    "nom": "Infrarouge",
+    "categorie": "Effets spéciaux",
+    "description": "Fausses couleurs façon Aerochrome : la végétation devient rose-rouge, le ciel bleu profond.",
+    "extras": {},
+    "numero": 27,
+    "fichier": "looks/infrarouge.cube"
+  },
+  {
+    "id": "neo-noir",
+    "nom": "Néo-noir",
+    "categorie": "Cinéma",
+    "description": "Presque noir et blanc, seuls le cyan et le magenta survivent.",
+    "extras": {
+      "vignette": 0.45,
+      "grain": 0.06
+    },
+    "numero": 28,
+    "fichier": "looks/neo-noir.cube"
+  },
+  {
+    "id": "vintage-70",
+    "nom": "Vintage années 70",
+    "categorie": "Cinéma",
+    "description": "Tons bruns et crème, verts olive, pellicule fanée.",
+    "extras": {
+      "grain": 0.09,
+      "vignette": 0.3
+    },
+    "numero": 29,
+    "fichier": "looks/vintage-70.cube"
+  },
+  {
+    "id": "vert-malade",
+    "nom": "Vert malade",
+    "categorie": "Teintes",
+    "description": "Vert-jaune maladif façon thriller, malaise garanti.",
+    "extras": {
+      "vignette": 0.3
+    },
+    "numero": 30,
+    "fichier": "looks/vert-malade.cube"
+  },
+  {
+    "id": "vision-nocturne",
+    "nom": "Vision nocturne",
+    "categorie": "Effets spéciaux",
+    "description": "Intensificateur de lumière : phosphore vert, grain fort.",
+    "extras": {
+      "grain": 0.25,
+      "vignette": 0.6,
+      "halo": 0.4,
+      "couleurHalo": "#7dff8a"
+    },
+    "numero": 31,
+    "fichier": "looks/vision-nocturne.cube"
+  },
+  {
+    "id": "thermique",
+    "nom": "Thermique",
+    "categorie": "Effets spéciaux",
+    "description": "Caméra thermique : la luminosité devient une carte de chaleur.",
+    "extras": {},
+    "numero": 32,
+    "fichier": "looks/thermique.cube"
+  },
+  {
+    "id": "tons-terre",
+    "nom": "Tons terre",
+    "categorie": "Palettes",
+    "description": "Bruns, ocres et olives, bleus éteints : naturel et brut.",
+    "extras": {
+      "grain": 0.03
+    },
+    "numero": 33,
+    "fichier": "looks/tons-terre.cube"
+  },
+  {
+    "id": "hautes-lumieres-brulees",
+    "nom": "Hautes lumières brûlées",
+    "categorie": "Tons",
+    "description": "Surexposition assumée, blancs qui débordent, ambiance rêve ou souvenir.",
+    "extras": {
+      "halo": 0.6,
+      "seuilHalo": 0.6
+    },
+    "numero": 34,
+    "fichier": "looks/hautes-lumieres-brulees.cube"
+  }
+]

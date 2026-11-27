@@ -1,0 +1,71 @@
+[
+ {
+  "id": "d-couverture",
+  "gabarit": "couverture",
+  "surtitre": "Nouveau",
+  "titre": "Le brunch du *dimanche* est de retour",
+  "texte": "Tous les dimanches de 11 h à 15 h, sur réservation.",
+  "bouton": "Réserver",
+  "photo": "echantillons/plats.jpg"
+ },
+ {
+  "id": "d-evenement",
+  "gabarit": "evenement",
+  "surtitre": "Jeudi live",
+  "titre": "Soirée *jazz* & cocktails",
+  "date": {
+   "jour": "28",
+   "mois": "nov.",
+   "heure": "21 h"
+  },
+  "lieu": "Maison Sable, Alger",
+  "bouton": "Réserver une table",
+  "photo": "echantillons/whisky.jpg"
+ },
+ {
+  "id": "d-produit",
+  "gabarit": "produit",
+  "titre": "Latte *noisette*",
+  "prix": "450 DA",
+  "badge": "Nouveauté",
+  "texte": "Espresso, lait d'avoine et sirop de noisette maison.",
+  "photo": "echantillons/latte-plantes.jpg",
+  "cadragePhoto": {
+   "y": 70
+  }
+ },
+ {
+  "id": "d-chiffre",
+  "gabarit": "chiffre",
+  "surtitre": "Cet été",
+  "chiffre": "+120",
+  "legende": "places en *terrasse*",
+  "texte": "Ouverture le 1er juin."
+ },
+ {
+  "id": "d-liste",
+  "gabarit": "liste",
+  "surtitre": "Maison Sable",
+  "titre": "3 raisons de *passer nous voir*",
+  "points": [
+   "Café de spécialité torréfié sur place",
+   "Brunch maison tous les dimanches",
+   "Concerts acoustiques le jeudi"
+  ]
+ },
+ {
+  "id": "d-citation",
+  "gabarit": "citation",
+  "titre": "Un bon café, c'est d'abord une *bonne eau*.",
+  "auteur": "Le barista",
+  "texte": "Maison Sable"
+ },
+ {
+  "id": "d-appel",
+  "gabarit": "appel",
+  "surtitre": "On vous attend",
+  "titre": "Réservez votre *table*",
+  "texte": "Lien en bio ou par message.",
+  "bouton": "Réserver"
+ }
+]

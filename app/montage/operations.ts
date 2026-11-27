@@ -1,0 +1,266 @@
+import { placerClips } from "../../engine/montage/calcul";
+import type { Clip, ProjetMontage } from "../../engine/schema";
+
+// Opérations de montage, sans effet de bord : chacune prend un projet et en renvoie un nouveau.
+
+export const nouvelId = (prefixe: string, existants: string[]) => {
+  let i = existants.length + 1;
+  while (existants.includes(`${prefixe}-${i}`)) i++;
+  return `${prefixe}-${i}`;
+};
+
+export const FORMATS_VIDEO = [
+  { id: "vertical", nom: "Vertical 9:16 (TikTok, Reels)", largeur: 1080, hauteur: 1920 },
+  { id: "portrait", nom: "Portrait 4:5 (post)", largeur: 1080, hauteur: 1350 },
+  { id: "carre", nom: "Carré 1:1", largeur: 1080, hauteur: 1080 },
+  { id: "paysage", nom: "Paysage 16:9 (YouTube)", largeur: 1920, hauteur: 1080 },
+];
+
+export const projetVierge = (nom: string, mode: ProjetMontage["mode"] = "montage"): ProjetMontage => {
+  const slug = nom.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "montage";
+  return {
+    id: `${slug}-${Date.now().toString(36).slice(-4)}`,
+    nom,
+    mode,
+    format: { largeur: 1080, hauteur: 1920, fps: 30 },
+    clips: [],
+    etalonnage: { look: null, intensite: 1 },
+    bruitages: [],
+    // un projet avec des titres en démarre un : sinon l'écran est vide et on ne sait pas quoi faire
+    ...(mode === "montage" ? {} : { titres: [{ id: "t1", debut: 0, fin: 3, texte: nom, surtitre: "", style: "carte" as const, position: "centre" as const }] }),
+  };
+};
+
+const majClips = (p: ProjetMontage, clips: Clip[]): ProjetMontage => ({ ...p, clips });
+
+/** Coupe le clip sous le curseur en deux. La transition du clip passe au second morceau. */
+export const couperAuCurseur = (p: ProjetMontage, t: number): { projet: ProjetMontage; index: number } | null => {
+  const places = placerClips(p.clips);
+  // en cas de chevauchement (transition), on coupe le clip qui commence le plus tard
+  const i = [...places].reverse().find((c) => t > c.debut + 0.1 && t < c.fin - 0.1)?.index;
+  if (i === undefined) return null;
+  const c = p.clips[i];
+  const local = t - places[i].debut;
+  const premier: Clip = { ...c, duree: round(local), transition: undefined };
+  const z0 = c.cadrage?.zoomDebut ?? 1;
+  const z1 = c.cadrage?.zoomFin ?? z0;
+  const zMilieu = round(z0 + (z1 - z0) * (local / c.duree));
+  if (c.cadrage) premier.cadrage = { ...c.cadrage, zoomFin: zMilieu };
+  const second: Clip = {
+    ...c,
+    id: nouvelId("plan", p.clips.map((x) => x.id)),
+    duree: round(c.duree - local),
+    entree: c.type === "video" ? round((c.entree ?? 0) + local * (c.vitesse ?? 1)) : c.entree,
+    cadrage: c.cadrage ? { ...c.cadrage, zoomDebut: zMilieu } : undefined,
+  };
+  const clips = [...p.clips];
+  clips.splice(i, 1, premier, second);
+  return { projet: majClips(p, clips), index: i + 1 };
+};
+
+export const deplacerClip = (p: ProjetMontage, de: number, vers: number): ProjetMontage => {
+  if (de === vers || vers < 0 || vers >= p.clips.length) return p;
+  const clips = [...p.clips];
+  const [c] = clips.splice(de, 1);
+  clips.splice(vers, 0, c);
+  return majClips(p, clips);
+};
+
+export const supprimerClip = (p: ProjetMontage, i: number): ProjetMontage => majClips(p, p.clips.filter((_, k) => k !== i));
+
+export const dupliquerClip = (p: ProjetMontage, i: number): ProjetMontage => {
+  const clips = [...p.clips];
+  clips.splice(i + 1, 0, { ...p.clips[i], id: nouvelId("plan", p.clips.map((x) => x.id)) });
+  return majClips(p, clips);
+};
+
+export const ajouterClip = (p: ProjetMontage, source: string, type: "image" | "video", duree: number, apres?: number | null): { projet: ProjetMontage; index: number } => {
+  const clip: Clip = {
+    id: nouvelId("plan", p.clips.map((x) => x.id)),
+    source,
+    type,
+    duree: round(duree),
+    ...(type === "video" ? { entree: 0 } : { cadrage: { zoomDebut: 1, zoomFin: 1.08 } }),
+  };
+  const clips = [...p.clips];
+  const index = apres === null || apres === undefined ? clips.length : apres + 1;
+  clips.splice(index, 0, clip);
+  return { projet: majClips(p, clips), index };
+};
+
+/** Remplace un clip vidéo par les segments trouvés (plans détectés ou parties sans silence). */
+export const remplacerParSegments = (p: ProjetMontage, i: number, segments: { debut: number; fin: number }[]): ProjetMontage => {
+  const c = p.clips[i];
+  const debutSource = c.entree ?? 0;
+  const finSource = debutSource + c.duree * (c.vitesse ?? 1);
+  const ids = p.clips.map((x) => x.id);
+  const nouveaux: Clip[] = [];
+  for (const s of segments) {
+    const a = Math.max(s.debut, debutSource);
+    const b = Math.min(s.fin, finSource);
+    if (b - a < 0.15) continue;
+    const id = nouvelId("plan", [...ids, ...nouveaux.map((x) => x.id)]);
+    nouveaux.push({ ...c, id, entree: round(a), duree: round((b - a) / (c.vitesse ?? 1)), transition: undefined });
+  }
+  if (!nouveaux.length) return p;
+  nouveaux[nouveaux.length - 1].transition = c.transition;
+  const clips = [...p.clips];
+  clips.splice(i, 1, ...nouveaux);
+  return majClips(p, clips);
+};
+
+/** Rogne le plan sous le curseur : « debut » retire du début du plan jusqu'au curseur (Q),
+ *  « fin » retire du curseur jusqu'à la fin du plan (W). Les plans suivants se recollent. */
+export const rognerAuCurseur = (p: ProjetMontage, t: number, cote: "debut" | "fin"): { projet: ProjetMontage; index: number; aller: number } | null => {
+  const places = placerClips(p.clips);
+  const i = [...places].reverse().find((c) => t > c.debut + 0.05 && t < c.fin - 0.05)?.index;
+  if (i === undefined) return null;
+  const c = p.clips[i];
+  const local = t - places[i].debut;
+  const clips = [...p.clips];
+  if (cote === "fin") {
+    clips[i] = { ...c, duree: round(local) };
+    return { projet: majClips(p, clips), index: i, aller: places[i].debut + local };
+  }
+  clips[i] = {
+    ...c,
+    duree: round(c.duree - local),
+    ...(c.type === "video" ? { entree: round((c.entree ?? 0) + local * (c.vitesse ?? 1)) } : {}),
+  };
+  return { projet: majClips(p, clips), index: i, aller: places[i].debut };
+};
+
+/** Les sous-titres transcrits depuis la voix la suivent : si on la décale ou qu'on coupe son début,
+ *  les mots bougent d'autant, et ceux qui tombent hors de la partie gardée disparaissent. */
+export const suivreVoix = (avant: ProjetMontage, apres: ProjetMontage): ProjetMontage => {
+  const st = apres.sousTitres;
+  const a = avant.voix;
+  const b = apres.voix;
+  if (!st || !a || !b || a.fichier !== b.fichier || (st.source ?? "voix") !== "voix" || st !== avant.sousTitres) return apres;
+  // position sur la timeline du début du fichier son
+  const origine = (v: typeof a) => (v.debut ?? 0) - (v.entree ?? 0);
+  const dt = origine(b) - origine(a);
+  const finA = a.duree !== undefined ? (a.debut ?? 0) + a.duree : Infinity;
+  const finB = b.duree !== undefined ? (b.debut ?? 0) + b.duree : Infinity;
+  if (Math.abs(dt) < 1e-6 && (a.debut ?? 0) === (b.debut ?? 0) && finA === finB) return apres;
+  const debut = b.debut ?? 0;
+  const mots = st.mots
+    .map((m) => ({ ...m, debut: round(m.debut + dt), fin: round(m.fin + dt) }))
+    .filter((m) => m.fin > debut + 0.02 && m.debut < finB - 0.02);
+  return { ...apres, sousTitres: { ...st, mots } };
+};
+
+/** Place sur la timeline des mots transcrits dans le son d'une source, pour chaque plan qui l'utilise. */
+export const motsDesPlans = (p: ProjetMontage, parSource: Record<string, { texte: string; debut: number; fin: number }[]>) => {
+  const res: { texte: string; debut: number; fin: number }[] = [];
+  for (const c of placerClips(p.clips)) {
+    const mots = c.type === "video" && (c.volume ?? 1) > 0 ? parSource[c.source] : undefined;
+    if (!mots) continue;
+    const v = c.vitesse ?? 1;
+    const a = c.entree ?? 0;
+    const b = a + c.duree * v;
+    for (const m of mots) {
+      const milieu = (m.debut + m.fin) / 2;
+      if (milieu < a || milieu > b) continue;
+      const debut = c.debut + (Math.max(m.debut, a) - a) / v;
+      const fin = c.debut + (Math.min(m.fin, b) - a) / v;
+      res.push({ texte: m.texte, debut: round(debut), fin: round(Math.max(fin, debut + 0.05)) });
+    }
+  }
+  return res.sort((x, y) => x.debut - y.debut);
+};
+
+type MotT = { texte: string; debut: number; fin: number };
+
+/** Corrige les sous-titres à partir d'un texte retapé : chaque mot gardé (ou corrigé) garde son minutage,
+ *  un mot supprimé disparaît, un mot ajouté prend la place libre entre ses voisins.
+ *  Alignement mot à mot (distance d'édition), comme un « comparer » de traitement de texte. */
+export const appliquerTexte = (mots: MotT[], texte: string): MotT[] => {
+  // une ponctuation tapée seule (« bienvenue ! ») se colle au mot d'avant, comme dans les sous-titres
+  const nouveaux: string[] = [];
+  for (const t of texte.split(/\s+/).filter(Boolean)) {
+    if (nouveaux.length && !/[\p{L}\p{N}]/u.test(t)) nouveaux[nouveaux.length - 1] += t;
+    else nouveaux.push(t);
+  }
+  const n = mots.length;
+  const m = nouveaux.length;
+  const nu = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\p{L}\p{N}]/gu, "");
+  // coût : identique 0, mot corrigé 1 (0,6 si c'est le même mot à la ponctuation près), ajout ou retrait 1
+  const D = new Float32Array((n + 1) * (m + 1));
+  const at = (i: number, j: number) => i * (m + 1) + j;
+  for (let i = 0; i <= n; i++) D[at(i, 0)] = i;
+  for (let j = 0; j <= m; j++) D[at(0, j)] = j;
+  // un mot proche (même début : « bienvenu » → « bienvenue ») coûte moins qu'un mot sans rapport
+  // (formes normalisées calculées une fois : c'est ce qui rend l'alignement rapide sur des milliers de mots)
+  const nuA = mots.map((x) => nu(x.texte));
+  const nuB = nouveaux.map(nu);
+  const coutIJ = (i: number, j: number) => {
+    if (mots[i].texte === nouveaux[j]) return 0;
+    const x = nuA[i];
+    const y = nuB[j];
+    if (x === y) return 0.2;
+    let k = 0;
+    while (k < x.length && k < y.length && x.charCodeAt(k) === y.charCodeAt(k)) k++;
+    return 0.4 + 0.6 * (1 - k / Math.max(1, x.length, y.length));
+  };
+  const cout = (_a: string, _b: string, i: number, j: number) => coutIJ(i, j);
+  for (let i = 1; i <= n; i++) {
+    const ligne = i * (m + 1);
+    const prec = (i - 1) * (m + 1);
+    for (let j = 1; j <= m; j++) {
+      const diag = D[prec + j - 1] + coutIJ(i - 1, j - 1);
+      const haut = D[prec + j] + 1;
+      const gauche = D[ligne + j - 1] + 1;
+      D[ligne + j] = diag < haut ? (diag < gauche ? diag : gauche) : haut < gauche ? haut : gauche;
+    }
+  }
+  // on remonte le chemin : chaque nouveau mot reçoit le minutage de l'ancien qu'il remplace, ou rien
+  const sortie: { texte: string; ancien: MotT | null }[] = [];
+  let i = n;
+  let j = m;
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && Math.abs(D[at(i, j)] - (D[at(i - 1, j - 1)] + cout(mots[i - 1].texte, nouveaux[j - 1], i - 1, j - 1))) < 1e-4) {
+      sortie.push({ texte: nouveaux[j - 1], ancien: mots[i - 1] });
+      i--;
+      j--;
+    } else if (i > 0 && Math.abs(D[at(i, j)] - (D[at(i - 1, j)] + 1)) < 1e-4) i--;
+    else {
+      sortie.push({ texte: nouveaux[j - 1], ancien: null });
+      j--;
+    }
+  }
+  sortie.reverse();
+  const res: MotT[] = sortie.map((s) => ({ texte: s.texte, debut: s.ancien?.debut ?? NaN, fin: s.ancien?.fin ?? NaN }));
+  // mots ajoutés : répartis entre leurs voisins (ou en partageant le mot d'avant s'il n'y a pas de place)
+  for (let k = 0; k < res.length; k++) {
+    if (!Number.isNaN(res[k].debut)) continue;
+    let fin = k;
+    while (fin < res.length && Number.isNaN(res[fin].debut)) fin++;
+    const avant = k > 0 ? res[k - 1] : null;
+    const apres = fin < res.length ? res[fin] : null;
+    const nb = fin - k;
+    let a = avant ? avant.fin : apres ? Math.max(0, apres.debut - 0.3 * nb) : 0;
+    const b = apres ? apres.debut : a + 0.3 * nb;
+    let premier = k;
+    if (b - a < 0.06 * nb && avant) {
+      // pas de place : le mot d'avant partage sa durée avec les mots ajoutés
+      a = avant.debut;
+      premier = k - 1;
+    }
+    const tranches = fin - premier;
+    const pas = Math.max(0.02, (b - a) / tranches);
+    for (let q = 0; q < tranches; q++) {
+      res[premier + q].debut = round(a + pas * q);
+      res[premier + q].fin = round(a + pas * (q + 1));
+    }
+    k = fin;
+  }
+  return res;
+};
+
+export const decalerMots = (p: ProjetMontage, dt: number): ProjetMontage =>
+  p.sousTitres
+    ? { ...p, sousTitres: { ...p.sousTitres, mots: p.sousTitres.mots.map((m) => ({ ...m, debut: round(Math.max(0, m.debut + dt)), fin: round(Math.max(0, m.fin + dt)) })) } }
+    : p;
+
+export const round = (x: number) => Math.round(x * 1000) / 1000;

@@ -1,0 +1,31 @@
+[
+  {
+    "fichier": "sfx/bibliotheque/validation-douce.wav",
+    "duree": 1.846,
+    "ajoute": "2026-11-21",
+    "id": "validation-douce",
+    "nom": "validation-douce",
+    "provenance": "earshot",
+    "demande": "a soft success chime",
+    "rapport": "validation-douce.wav: success/rise (1.85 s, peak at 0.20 s, G4, marimba, -14 LUFS, clean) [success, chime]",
+    "licence": "généré (earshot, MIT)",
+    "commercial": true,
+    "creditRequis": false
+  },
+  {
+    "fichier": "sfx/bibliotheque/whoosh-profond.mp3",
+    "duree": 3.187,
+    "ajoute": "2026-11-21",
+    "id": "whoosh-profond",
+    "nom": "whoosh-profond",
+    "provenance": "openverse",
+    "sourceId": "eab8a6e2-0ac8-4615-9e0d-ebde30523783",
+    "auteur": "Kinoton",
+    "licence": "cc0 1.0",
+    "lienLicence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "page": "https://freesound.org/people/Kinoton/sounds/351256",
+    "attribution": "\"Deep Whoosh #1\" by Kinoton is marked with CC0 1.0. To view the terms, visit https://creativecommons.org/publicdomain/zero/1.0/.",
+    "commercial": true,
+    "creditRequis": false
+  }
+]

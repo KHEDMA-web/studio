@@ -1,0 +1,53 @@
+{
+ "id": "pop-vibrant",
+ "nom": "Pop vibrant",
+ "description": "Jaune franc, noir, rouge. Énergique, promo, réseaux.",
+ "couleurs": {
+  "fond": "#ffe14d",
+  "fond2": "#ffd21a",
+  "surface": "#ffffff",
+  "texte": "#111111",
+  "doux": "#4a4220",
+  "accent": "#ff3b30",
+  "surAccent": "#ffffff",
+  "voile": "rgba(17,17,17,0.45)"
+ },
+ "polices": {
+  "titre": {
+   "famille": "Archivo Black",
+   "graisse": 400,
+   "majuscules": true,
+   "interlettrage": "-0.02em",
+   "hauteur": 0.95
+  },
+  "texte": {
+   "famille": "Poppins",
+   "graisse": 700
+  },
+  "accent": {
+   "famille": "Archivo Black",
+   "graisse": 400
+  }
+ },
+ "forme": {
+  "rayon": 22,
+  "bordure": 5,
+  "grain": 0,
+  "ombreDure": true
+ },
+ "photo": {
+  "look": "hyper-sature",
+  "intensite": 0.55
+ },
+ "sousTitres": "hormozi",
+ "mouvement": {
+  "personnalite": "playful",
+  "entree": "rebond",
+  "ressort": {
+   "damping": 9,
+   "stiffness": 200,
+   "mass": 0.6
+  },
+  "decalage": 0.08
+ }
+}

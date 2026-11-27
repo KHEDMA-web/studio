@@ -1,0 +1,54 @@
+{
+ "id": "nuit-neon",
+ "nom": "Nuit néon",
+ "description": "Noir profond, magenta et cyan lumineux. Soirées, clubs, concerts.",
+ "couleurs": {
+  "fond": "#08070d",
+  "fond2": "#1a0f2b",
+  "surface": "#141022",
+  "texte": "#f7f2ff",
+  "doux": "#a89cc8",
+  "accent": "#ff3df2",
+  "surAccent": "#0b0710",
+  "accent2": "#3dd6ff",
+  "voile": "rgba(8,7,13,0.6)"
+ },
+ "polices": {
+  "titre": {
+   "famille": "Bebas Neue",
+   "graisse": 400,
+   "majuscules": true,
+   "interlettrage": "0.02em",
+   "hauteur": 0.92
+  },
+  "texte": {
+   "famille": "Inter",
+   "graisse": 600
+  },
+  "accent": {
+   "famille": "Bebas Neue",
+   "graisse": 400
+  }
+ },
+ "forme": {
+  "rayon": 10,
+  "bordure": 3,
+  "grain": 0.06,
+  "lueur": true
+ },
+ "photo": {
+  "look": "lavis-magenta",
+  "intensite": 0.45
+ },
+ "sousTitres": "neon",
+ "mouvement": {
+  "personnalite": "punchy",
+  "entree": "zoom",
+  "ressort": {
+   "damping": 12,
+   "stiffness": 220,
+   "mass": 0.6
+  },
+  "decalage": 0.07
+ }
+}
