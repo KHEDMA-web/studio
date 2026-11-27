@@ -130,3 +130,16 @@ describe("images clés", () => {
     expect([niveauA(n, 0), niveauA(n, 3), niveauA(n, 9), niveauA(undefined, 3)]).toEqual([1, 0.6, 0.2, 1]);
   });
 });
+
+describe("insertion depuis la visionneuse", () => {
+  it("insère au curseur en coupant le plan, les suivants se décalent", async () => {
+    const { insererAuCurseur } = await import("../app/montage/operations");
+    const r = insererAuCurseur(projet(), 4, { id: "neuf", source: "medias/c.mp4", type: "video", duree: 2, entree: 10 });
+    expect(r.index).toBe(1);
+    expect(r.projet.clips.map((c) => [c.id === "neuf" ? "neuf" : c.source, c.duree])).toEqual([["medias/a.mp4", 4], ["neuf", 2], ["medias/a.mp4", 6], ["medias/b.jpg", 3]]);
+  });
+  it("au-delà du dernier plan, ajoute à la fin", async () => {
+    const { insererAuCurseur } = await import("../app/montage/operations");
+    expect(insererAuCurseur(projet(), 30, { id: "neuf", source: "x.jpg", type: "image", duree: 1 }).index).toBe(2);
+  });
+});

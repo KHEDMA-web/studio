@@ -13,7 +13,8 @@ import { BarreExport, useExport } from "../composants/Export";
 import { Timeline, type Modifier } from "./Timeline";
 import { Inspecteur, type Media, type Onglet, type Son } from "./Inspecteur";
 import { EspaceCouleur, sansEtalonnage, type CibleCouleur } from "./Couleur";
-import { ajouterClip, couperAuCurseur, motsDesPlans, nouvelId, remplacerParSegments, rognerAuCurseur, round, suivreVoix, supprimerClip } from "./operations";
+import { Visionneuse, type ActionVisionneuse, type ChoixVisionneuse } from "./Visionneuse";
+import { ajouterClip, insererAuCurseur, couperAuCurseur, motsDesPlans, nouvelId, remplacerParSegments, rognerAuCurseur, round, suivreVoix, supprimerClip } from "./operations";
 import { dureeMedia } from "./medias";
 import { CalqueZones, PLATEFORMES, alerteSousTitres, estVertical, type Plateforme } from "./ZonesSures";
 
@@ -119,6 +120,8 @@ export default function PageMontage() {
   const [message, setMessage] = useState<Etat>(null);
   const [confirmation, setConfirmation] = useState<{ texte: string; action: () => void } | null>(null);
   const [onglet, setOnglet] = useState<Onglet>("reglages");
+  // visionneuse de rushs : le média ouvert, et le plan qu'elle modifie si on l'a ouverte depuis un plan
+  const [visionneuse, setVisionneuse] = useState<{ media: Media; plan?: number; initial?: ChoixVisionneuse } | null>(null);
   // espace de travail : le montage, ou l'étalonnage (roues, courbes, instruments)
   const [espace, setEspace] = useState<"montage" | "couleur">("montage");
   const [cibleCouleur, setCibleCouleur] = useState<CibleCouleur>("film");
@@ -434,6 +437,43 @@ export default function PageMontage() {
       bruitages: p.bruitages?.map((b) => ((b.fichier ?? `sfx/${b.son}.wav`) === ancien ? { ...b, fichier: nouveau } : b)),
     }), `relier-${Date.now()}`);
     setManquants((l) => l.filter((m) => m.chemin !== ancien));
+  };
+
+  /** Ce qu'on fait du passage choisi dans la visionneuse. */
+  const agirVisionneuse = (action: ActionVisionneuse, c: ChoixVisionneuse) => {
+    const v = visionneuse;
+    const p = courant.current;
+    if (!v || !p) return;
+    const m = v.media;
+    const longueur = Math.max(0.2, c.sortie - c.entree);
+    const video = m.type === "video";
+    const nouveauClip = (id: string) => ({ id, source: m.chemin, type: (video ? "video" : "image") as "video" | "image", duree: round(longueur), ...(video ? { entree: round(c.entree) } : { cadrage: { zoomDebut: 1, zoomFin: 1.08 } }) });
+    if (action === "plan" && v.plan !== undefined) {
+      modifier((q) => ({ ...q, clips: q.clips.map((x, k) => (k === v.plan ? { ...x, entree: round(c.entree), duree: round(longueur / (x.vitesse ?? 1)) } : x)) }), `visio-plan-${Date.now()}`);
+      setSelection({ type: "clip", index: v.plan });
+      setMessage({ t: `Le plan ${v.plan + 1} prend le passage ${c.entree.toFixed(1)} → ${c.sortie.toFixed(1)} s du rush.` });
+    } else if (action === "fin") {
+      const id = nouvelId("plan", p.clips.map((x) => x.id));
+      modifier((q) => ({ ...q, clips: [...q.clips, nouveauClip(id)] }), `visio-fin-${Date.now()}`);
+      setSelection({ type: "clip", index: p.clips.length });
+      setMessage({ t: `Passage de ${longueur.toFixed(1).replace(".", ",")} s ajouté à la fin du montage.` });
+    } else if (action === "curseur") {
+      const id = nouvelId("plan", p.clips.map((x) => x.id));
+      const r = insererAuCurseur(p, t, nouveauClip(id));
+      modifier(() => r.projet, `visio-curseur-${Date.now()}`);
+      setSelection({ type: "clip", index: r.index });
+      setMessage({ t: `Passage inséré au curseur (${t.toFixed(1).replace(".", ",")} s) : les plans suivants se sont décalés.` });
+    } else if (action === "broll") {
+      const id = nouvelId("br", (p.incrustations ?? []).map((x) => x.id));
+      modifier((q) => ({ ...q, incrustations: [...(q.incrustations ?? []), { id, source: m.chemin, type: video ? "video" : "image", debut: round(t), duree: round(longueur), ...(video ? { entree: round(c.entree) } : {}) }] }), `visio-broll-${Date.now()}`);
+      setSelection({ type: "incrustation", index: (p.incrustations ?? []).length });
+      setMessage({ t: "Posé en B-roll au curseur." });
+    } else if (action === "voix" || action === "musique") {
+      const plein = c.entree <= 0.01 && c.sortie <= 0.01;
+      modifier((q) => ({ ...q, [action]: { ...(q[action] ?? (action === "voix" ? { volume: 1 } : { volume: 0.5, sousVoix: 0.2, fonduSortie: 0.8 })), fichier: m.chemin, entree: plein ? undefined : round(c.entree), duree: plein ? undefined : round(longueur) } }), `visio-${action}-${Date.now()}`);
+      setSelection({ type: action });
+    }
+    setVisionneuse(null);
   };
 
   // ---------------------------------------------------------------- conflit et versions
@@ -963,6 +1003,10 @@ export default function PageMontage() {
             setOnglet={setOnglet}
             claudeTravaille={claudeTravaille}
             allerA={allerA}
+            ouvrirVisionneuse={(m, plan) => {
+              const c = plan !== undefined ? courant.current?.clips[plan] : undefined;
+              setVisionneuse({ media: m, plan, initial: c ? { entree: c.entree ?? 0, sortie: (c.entree ?? 0) + c.duree * (c.vitesse ?? 1) } : undefined });
+            }}
             ouvrirCouleur={() => {
               // le plan choisi devient la cible ; sinon tout le film
               setCibleCouleur(selection?.type === "clip" ? selection.index : "film");
@@ -1031,6 +1075,7 @@ export default function PageMontage() {
           />
         </div>
       </div>
+      {visionneuse && <Visionneuse media={visionneuse.media} initial={visionneuse.initial} planEnCours={visionneuse.plan} fermer={() => setVisionneuse(null)} agir={agirVisionneuse} />}
       {survol && <div className="voile-depot">Lâche tes fichiers : ils vont dans le dossier medias. Sur la timeline, ils arrivent aussi au montage.</div>}
     </main>
   );

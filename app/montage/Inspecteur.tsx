@@ -80,7 +80,7 @@ function Section({ titre, children, actions }: { titre: string; children: ReactN
 export type Onglet = "reglages" | "medias" | "moteur";
 
 /** Le panneau du milieu : réglages de l'élément choisi, médias et moteur, en onglets. Le chat a sa colonne à lui. */
-export function Inspecteur({ projet, selection, choisir, modifier, t, medias, rechargerMedias, importer, sons, outils, occupe, alerteZones, onglet, setOnglet, claudeTravaille, ouvrirCouleur, allerA }: {
+export function Inspecteur({ projet, selection, choisir, modifier, t, medias, rechargerMedias, importer, sons, outils, occupe, alerteZones, onglet, setOnglet, claudeTravaille, ouvrirCouleur, allerA, ouvrirVisionneuse }: {
   projet: ProjetMontage;
   selection: RefM | null;
   choisir: (r: RefM | null) => void;
@@ -98,6 +98,7 @@ export function Inspecteur({ projet, selection, choisir, modifier, t, medias, re
   claudeTravaille: boolean;
   ouvrirCouleur: () => void;
   allerA: (s: number) => void;
+  ouvrirVisionneuse: (m: Media, plan?: number) => void;
 }) {
   return (
     <div className="carte inspecteur" style={{ padding: 0, marginBottom: 0 }}>
@@ -119,9 +120,9 @@ export function Inspecteur({ projet, selection, choisir, modifier, t, medias, re
           {onglet === "moteur" ? (
             <Moteur projet={projet} selection={selection} choisir={choisir} modifier={modifier} />
           ) : onglet === "medias" ? (
-            <Medias projet={projet} selection={selection} choisir={choisir} modifier={modifier} t={t} medias={medias} rechargerMedias={rechargerMedias} importer={importer} sons={sons} />
+            <Medias projet={projet} selection={selection} choisir={choisir} modifier={modifier} t={t} medias={medias} rechargerMedias={rechargerMedias} importer={importer} sons={sons} ouvrirVisionneuse={ouvrirVisionneuse} />
           ) : (
-            <div className="colonnes"><Reglages projet={projet} selection={selection} choisir={choisir} modifier={modifier} t={t} medias={medias} sons={sons} outils={outils} occupe={occupe} alerteZones={alerteZones} allerA={allerA} /></div>
+            <div className="colonnes"><Reglages projet={projet} selection={selection} choisir={choisir} modifier={modifier} t={t} medias={medias} sons={sons} outils={outils} occupe={occupe} alerteZones={alerteZones} allerA={allerA} ouvrirVisionneuse={ouvrirVisionneuse} /></div>
           )}
         </div>
       )}
@@ -129,7 +130,7 @@ export function Inspecteur({ projet, selection, choisir, modifier, t, medias, re
   );
 }
 
-function Reglages({ projet, selection, choisir, modifier, t, medias, sons, outils, occupe, alerteZones, allerA }: {
+function Reglages({ projet, selection, choisir, modifier, t, medias, sons, outils, occupe, alerteZones, allerA, ouvrirVisionneuse }: {
   projet: ProjetMontage;
   selection: RefM | null;
   choisir: (r: RefM | null) => void;
@@ -141,6 +142,7 @@ function Reglages({ projet, selection, choisir, modifier, t, medias, sons, outil
   occupe: string | null;
   alerteZones?: string | null;
   allerA: (s: number) => void;
+  ouvrirVisionneuse: (m: Media, plan?: number) => void;
 }) {
   const titre = selection ? etiquetteM(selection, projet).slice(1, -1) : "Projet";
   return (
@@ -149,7 +151,7 @@ function Reglages({ projet, selection, choisir, modifier, t, medias, sons, outil
       {!selection || selection.type === "etalonnage" ? (
         <ReglagesProjet projet={projet} modifier={modifier} />
       ) : selection.type === "clip" && projet.clips[selection.index] ? (
-        <ReglagesClip projet={projet} i={selection.index} choisir={choisir} modifier={modifier} t={t} medias={medias} outils={outils} occupe={occupe} allerA={allerA} />
+        <ReglagesClip projet={projet} i={selection.index} choisir={choisir} modifier={modifier} t={t} medias={medias} outils={outils} occupe={occupe} allerA={allerA} ouvrirVisionneuse={ouvrirVisionneuse} />
       ) : selection.type === "transition" && projet.clips[selection.index] ? (
         <ReglagesTransition projet={projet} i={selection.index} modifier={modifier} />
       ) : selection.type === "mot" && projet.sousTitres?.mots[selection.index] ? (
@@ -239,7 +241,7 @@ function ReglagesProjet({ projet, modifier }: { projet: ProjetMontage; modifier:
 
 // ------------------------------------------------------------------ clip
 
-function ReglagesClip({ projet, i, choisir, modifier, t, medias, outils, occupe, allerA }: {
+function ReglagesClip({ projet, i, choisir, modifier, t, medias, outils, occupe, allerA, ouvrirVisionneuse }: {
   projet: ProjetMontage;
   i: number;
   choisir: (r: RefM | null) => void;
@@ -249,6 +251,7 @@ function ReglagesClip({ projet, i, choisir, modifier, t, medias, outils, occupe,
   outils: Outils;
   occupe: string | null;
   allerA: (s: number) => void;
+  ouvrirVisionneuse: (m: Media, plan?: number) => void;
 }) {
   const c = projet.clips[i];
   const dureeSource = useDuree(c.type === "video" ? c.source : null) ?? 0;
@@ -279,6 +282,11 @@ function ReglagesClip({ projet, i, choisir, modifier, t, medias, outils, occupe,
             {sources.map((m) => <option key={m.chemin} value={m.chemin}>{m.chemin}</option>)}
           </select>
         </Reglage>
+        {c.type === "video" && (
+          <button className="petit" style={{ marginBottom: 6 }} onClick={() => ouvrirVisionneuse({ chemin: c.source, type: "video", dossier: "", groupe: "medias", taille: 0, date: 0 }, i)} title="Regarder le rush et choisir le passage avec I et O">
+            ▶ Choisir le passage dans la visionneuse
+          </button>
+        )}
         <p className="aide petite">
           De {place.debut.toFixed(2).replace(".", ",")} s à {place.fin.toFixed(2).replace(".", ",")} s sur la timeline
           {c.type === "video" && dureeSource ? ` · fichier de ${dureeSource.toFixed(1).replace(".", ",")} s` : ""}.
@@ -787,7 +795,7 @@ function ReglagesBruitage({ projet, i, choisir, modifier, sons }: { projet: Proj
 
 /** Le dossier public/medias, tel que tu le ranges : un clic l'ouvre dans l'Explorateur,
  *  le Studio relit son contenu dès que tu reviens sur la fenêtre. */
-function Medias({ projet, selection, choisir, modifier, t, medias, rechargerMedias, importer, sons }: {
+function Medias({ projet, selection, choisir, modifier, t, medias, rechargerMedias, importer, sons, ouvrirVisionneuse }: {
   projet: ProjetMontage;
   selection: RefM | null;
   choisir: (r: RefM | null) => void;
@@ -797,6 +805,7 @@ function Medias({ projet, selection, choisir, modifier, t, medias, rechargerMedi
   rechargerMedias: () => Promise<void>;
   importer: Importer;
   sons: Son[];
+  ouvrirVisionneuse: (m: Media, plan?: number) => void;
 }) {
   const [filtre, setFiltre] = useState<"tout" | "image" | "video" | "audio">("tout");
   const [dossier, setDossier] = useState<string>("tout");
@@ -849,9 +858,12 @@ function Medias({ projet, selection, choisir, modifier, t, medias, rechargerMedi
 
   const carte = (m: Media) => (
     <div key={m.chemin} className={`media${utilises.has(m.chemin) ? " utilise" : ""}`}>
-      {m.type === "image" && <div className="media-vignette" style={{ backgroundImage: `url("${urlMedia(m.chemin)}")` }} />}
-      {m.type === "video" && <video className="media-vignette" src={`${urlMedia(m.chemin)}#t=0.5`} preload="metadata" muted />}
-      {m.type === "audio" && <div className="media-vignette son">♪</div>}
+      <button className="media-ouvrir" onClick={() => ouvrirVisionneuse(m)} title="Ouvrir dans la visionneuse : regarder, marquer le passage (I/O), puis l'ajouter" aria-label={`Ouvrir ${m.chemin.split("/").pop()} dans la visionneuse`}>
+        {m.type === "image" && <span className="media-vignette" style={{ backgroundImage: `url("${urlMedia(m.chemin)}")` }} />}
+        {m.type === "video" && <video className="media-vignette" src={`${urlMedia(m.chemin)}#t=0.5`} preload="metadata" muted />}
+        {m.type === "audio" && <span className="media-vignette son">♪</span>}
+        <span className="media-lecture" aria-hidden="true">▶</span>
+      </button>
       <div className="media-nom" title={`${m.chemin}${m.taille ? ` · ${poids(m.taille)}` : ""}`}>{m.chemin.split("/").pop()}</div>
       <div className="media-actions">
         {m.type !== "audio" ? (

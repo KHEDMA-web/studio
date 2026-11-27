@@ -102,6 +102,22 @@ export const ajouterClip = (p: ProjetMontage, source: string, type: "image" | "v
   return { projet: majClips(p, clips), index };
 };
 
+/** Insère un plan à l'instant t : si t tombe dans un plan, celui-ci est coupé en deux et le nouveau se glisse entre. */
+export const insererAuCurseur = (p: ProjetMontage, t: number, clip: Clip): { projet: ProjetMontage; index: number } => {
+  const coupe = couperAuCurseur(p, t);
+  if (coupe) {
+    const clips = [...coupe.projet.clips];
+    clips.splice(coupe.index, 0, clip);
+    return { projet: majClips(coupe.projet, clips), index: coupe.index };
+  }
+  const places = placerClips(p.clips);
+  const i = places.findIndex((c) => c.debut >= t - 0.1);
+  const index = i < 0 ? p.clips.length : i;
+  const clips = [...p.clips];
+  clips.splice(index, 0, clip);
+  return { projet: majClips(p, clips), index };
+};
+
 /** Remplace un clip vidéo par les segments trouvés (plans détectés ou parties sans silence). */
 export const remplacerParSegments = (p: ProjetMontage, i: number, segments: { debut: number; fin: number }[]): ProjetMontage => {
   const c = p.clips[i];
