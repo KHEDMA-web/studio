@@ -109,23 +109,11 @@ export const onde = (chemin: string): Promise<Onde | null> => {
       chemin,
       (async () => {
         try {
-          const brut = await fetch(url(chemin)).then((r) => r.arrayBuffer());
-          const ctx = new OfflineAudioContext(1, 1, 44100);
-          const audio = await ctx.decodeAudioData(brut);
-          const parSeconde = 100;
-          const n = Math.max(1, Math.ceil(audio.duration * parSeconde));
-          const pics = new Float32Array(n);
-          const pas = audio.sampleRate / parSeconde;
-          for (let canal = 0; canal < audio.numberOfChannels; canal++) {
-            const d = audio.getChannelData(canal);
-            for (let i = 0; i < n; i++) {
-              let max = 0;
-              const fin = Math.min(d.length, (i + 1) * pas);
-              for (let k = Math.floor(i * pas); k < fin; k += 4) max = Math.max(max, Math.abs(d[k]));
-              pics[i] = Math.max(pics[i], max);
-            }
-          }
-          return { pics, parSeconde, duree: audio.duration };
+          // calculée par le serveur (ffmpeg) et gardée en cache : un rush de 500 Mo n'est jamais chargé ici en entier
+          const r = await fetch(`/api/son?onde=${encodeURIComponent(chemin.replace(/^\//, ""))}`);
+          if (!r.ok) return null;
+          const o = (await r.json()) as { pics: number[]; parSeconde: number; duree: number };
+          return { pics: Float32Array.from(o.pics), parSeconde: o.parSeconde, duree: o.duree };
         } catch {
           return null;
         }

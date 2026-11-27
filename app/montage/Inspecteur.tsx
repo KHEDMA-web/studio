@@ -310,6 +310,10 @@ function ReglagesClip({ projet, i, choisir, modifier, t, medias, outils, occupe,
             />
             <Curseur nom="Vitesse" valeur={c.vitesse} defaut={1} min={0.25} max={4} pas={0.05} unite="×" surChange={(v) => maj({ vitesse: v }, "vitesse")} />
             <Curseur nom="Son du clip" valeur={c.volume} defaut={1} min={0} max={1.5} surChange={(v) => maj({ volume: v }, "volume")} />
+            <Curseur nom="Son avant (J)" valeur={c.sonAvant} defaut={0} min={0} max={3} pas={0.05} unite="s" surChange={(v) => maj({ sonAvant: round(v) || undefined }, "sonAvant")} />
+            <Curseur nom="Son après (L)" valeur={c.sonApres} defaut={0} min={0} max={3} pas={0.05} unite="s" surChange={(v) => maj({ sonApres: round(v) || undefined }, "sonApres")} />
+            <p className="aide petite">J : on entend ce plan avant de le voir. L : sa voix continue sur le plan suivant. Le voisin s&apos;efface en douceur.</p>
+            <BoutonNettoyer source={c.source} video modifier={modifier} />
           </>
         )}
       </Section>
@@ -446,6 +450,39 @@ function ReglagesTransition({ projet, i, modifier, titre = "Transition" }: { pro
         </>
       )}
     </Section>
+  );
+}
+
+/** Nettoie la voix d'un fichier (bruit de fond, graves parasites, compression, niveau), en local et sans crédits.
+ *  Le fichier propre est rangé à côté de l'original, et remplace celui-ci partout dans le projet. */
+function BoutonNettoyer({ source, video = false, modifier }: { source: string; video?: boolean; modifier: Modifier }) {
+  const [etat, setEtat] = useState<string | null>(null);
+  const deja = / \(voix (propre|très propre)\)\.[^.]+$/.test(source);
+  const lancer = async (force: "leger" | "fort") => {
+    setEtat("Nettoyage de la voix…");
+    const r = await fetch("/api/son", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "nettoyer", source, force }) })
+      .then((x) => x.json())
+      .catch(() => ({ ok: false, erreur: "le Studio ne répond pas" }));
+    if (!r.ok) return setEtat(`Impossible : ${r.erreur}`);
+    const nouveau = r.fichier as string;
+    modifier((p) => ({
+      ...p,
+      clips: p.clips.map((c) => (c.source === source ? { ...c, source: nouveau } : c)),
+      voix: p.voix?.fichier === source ? { ...p.voix, fichier: nouveau } : p.voix,
+      musique: p.musique?.fichier === source ? { ...p.musique, fichier: nouveau } : p.musique,
+    }), `nettoyer-${Date.now()}`);
+    setEtat(`Voix nettoyée : ${nouveau.split("/").pop()} (l'original est gardé). Ctrl+Z pour revenir.`);
+  };
+  return (
+    <div className="nettoyer">
+      <div className="ligne" style={{ marginBottom: 0 }}>
+        <span className="petit-titre">Voix{video ? " du rush" : ""} :</span>
+        <button className="petit" disabled={etat === "Nettoyage de la voix…"} onClick={() => lancer("leger")} title="Retire le souffle et le bruit de fond, coupe les graves parasites, égalise et met au niveau des réseaux (gratuit, sur ta machine)">✨ Nettoyer</button>
+        <button className="petit" disabled={etat === "Nettoyage de la voix…"} onClick={() => lancer("fort")} title="Plus fort : pour un lieu bruyant (bar, rue). Peut rendre la voix un peu métallique.">Nettoyer fort</button>
+        {deja && <span className="aide petite" style={{ margin: 0 }}>déjà nettoyée</span>}
+      </div>
+      {etat && <p className="aide petite" style={{ margin: "4px 0 0" }}>{etat}</p>}
+    </div>
   );
 }
 
@@ -712,6 +749,7 @@ function ReglagesAudio({ projet, type, modifier, medias, t }: { projet: ProjetMo
         </select>
       </Reglage>
       <audio controls src={urlMedia(piste.fichier)} style={{ width: "100%", margin: "6px 0" }} />
+      <BoutonNettoyer source={piste.fichier} modifier={modifier} />
       <Curseur nom="Commence à" valeur={piste.debut} defaut={0} min={0} max={Math.max(30, dureeProjetSans(projet) + 5)} unite="s" surChange={(v) => maj({ debut: round(v) }, "debut")} />
       <Curseur
         nom="Couper le début"

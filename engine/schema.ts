@@ -160,6 +160,9 @@ export const ClipSchema = z.object({
   entree: z.number().optional(), // point d'entrée dans la source (secondes)
   vitesse: z.number().optional(), // 1 = normale
   volume: z.number().optional(), // son du clip
+  // le son déborde sur les plans voisins (J-cut : on entend avant de voir ; L-cut : le son continue sur le plan suivant)
+  sonAvant: z.number().optional(), // secondes
+  sonApres: z.number().optional(),
   cadrage: z
     .object({
       zoomDebut: z.number().optional(), // 1 = plein cadre (cover)

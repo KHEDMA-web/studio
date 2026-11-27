@@ -502,6 +502,25 @@ function BlocClip({ c, projet, places, pps, choisi, choisir, modifier }: {
     [n, c.entree, c.duree, c.vitesse],
   );
   const images = useVignettes(c.source, c.type, instants);
+  // son du rush : on voit où il parle, où il se tait (là où couper)
+  const ondeClip = useOnde(c.type === "video" ? c.source : null);
+  const toileSon = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = toileSon.current;
+    if (!cv || !ondeClip) return;
+    const W = (cv.width = Math.max(1, Math.min(4000, Math.round(c.duree * 60))));
+    const Hc = (cv.height = 18);
+    const ctx = cv.getContext("2d")!;
+    ctx.clearRect(0, 0, W, Hc);
+    ctx.fillStyle = (c.volume ?? 1) > 0 ? "rgba(124,196,255,0.85)" : "rgba(160,160,170,0.35)";
+    const a = (c.entree ?? 0) * ondeClip.parSeconde;
+    const b = ((c.entree ?? 0) + c.duree * (c.vitesse ?? 1)) * ondeClip.parSeconde;
+    for (let x = 0; x < W; x++) {
+      const k = Math.min(ondeClip.pics.length - 1, Math.floor(a + (x / W) * (b - a)));
+      const h = Math.min(1, (ondeClip.pics[k] ?? 0) * 1.4) * Hc;
+      ctx.fillRect(x, Hc - h, 1, Math.max(1, h));
+    }
+  }, [ondeClip, c.entree, c.duree, c.vitesse, c.volume]);
   const i = c.index;
 
   const majClip = (fn: (x: ProjetMontage["clips"][number]) => ProjetMontage["clips"][number], cle: string) =>
@@ -561,6 +580,9 @@ function BlocClip({ c, projet, places, pps, choisi, choisir, modifier }: {
           <div key={k} style={{ backgroundImage: src ? `url("${src}")` : undefined }} />
         ))}
       </div>
+      {c.type === "video" && <canvas ref={toileSon} className="tl-onde-clip" aria-hidden="true" />}
+      {(c.sonAvant ?? 0) > 0 && <span className="tl-debord avant" style={{ width: (c.sonAvant ?? 0) * pps }} title={`Son ${c.sonAvant} s avant l'image (J-cut)`} />}
+      {(c.sonApres ?? 0) > 0 && <span className="tl-debord apres" style={{ width: (c.sonApres ?? 0) * pps }} title={`Son ${c.sonApres} s après l'image (L-cut)`} />}
       {(c.cles ?? []).map((k, n) => (
         <span key={n} className="tl-cle" style={{ left: k.t * pps }} title={`Image clé à ${k.t.toFixed(2)} s : zoom ${(k.zoom ?? 1).toFixed(2)}`} aria-hidden="true" />
       ))}

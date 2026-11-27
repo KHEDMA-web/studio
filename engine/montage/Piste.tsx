@@ -208,17 +208,23 @@ const SonsDesClips: React.FC<{ places: ClipPlace[] }> = ({ places }) => {
       {places
         .filter((c) => c.type === "video" && (c.volume ?? 1) > 0)
         .map((c) => {
-          const debut = Math.round(c.debut * fps);
-          const duree = Math.max(1, Math.round((c.fin - c.debut) * fps));
-          const entree = c.transitionEntree ? c.transitionEntree.duree * fps : 0;
+          const v = c.vitesse ?? 1;
+          // J-cut : le son commence avant l'image (pas avant le début du fichier) ; L-cut : il continue après
+          const avant = Math.min(c.sonAvant ?? 0, (c.entree ?? 0) / v);
+          const apres = c.sonApres ?? 0;
+          const debut = Math.round((c.debut - avant) * fps);
+          const duree = Math.max(1, Math.round((c.fin - c.debut + avant + apres) * fps));
+          const precedent = c.index > 0 ? places[c.index - 1] : null;
           const suivant = places[c.index + 1];
-          const sortie = suivant?.transitionEntree ? suivant.transitionEntree.duree * fps : 0;
+          // fondus : transition d'image, ou débordement du son d'un voisin (on lui laisse la place en douceur)
+          const entree = Math.max(c.transitionEntree ? c.transitionEntree.duree * fps : 0, avant * fps, (precedent?.sonApres ?? 0) * fps);
+          const sortie = Math.max(suivant?.transitionEntree ? suivant.transitionEntree.duree * fps : 0, apres * fps, (suivant?.sonAvant ?? 0) * fps);
           return (
             <Sequence key={`son-${c.id}`} from={debut} durationInFrames={duree} layout="none" name={`Son plan ${c.index + 1}`}>
               <Audio
                 src={staticFile(c.source)}
-                trimBefore={Math.round((c.entree ?? 0) * fps)}
-                playbackRate={c.vitesse ?? 1}
+                trimBefore={Math.round(Math.max(0, (c.entree ?? 0) - avant * v) * fps)}
+                playbackRate={v}
                 volume={(f) => {
                   const fi = entree ? Math.min(1, f / entree) : 1;
                   const fo = sortie ? Math.min(1, (duree - f) / sortie) : 1;
