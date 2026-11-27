@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import { AbsoluteFill, Sequence, staticFile, useVideoConfig } from "remotion";
 import { Audio } from "@remotion/media";
 import { chargerPolices } from "../fonts";
-import { placerClips } from "./calcul";
+import { niveauA, placerClips } from "./calcul";
 import { Piste } from "./Piste";
 import { SousTitres } from "../sous-titres/SousTitres";
 import { Titres } from "./Titres";
@@ -54,7 +54,7 @@ const PisteSon: React.FC<{ piste: PisteAudio; duree: number; mots?: Mot[] }> = (
         src={staticFile(piste.fichier)}
         trimBefore={entree}
         volume={(f) => {
-          const v = sousVoix ? sousVoix(f + debut) : piste.volume ?? 1;
+          const v = (sousVoix ? sousVoix(f + debut) : piste.volume ?? 1) * niveauA(piste.niveaux, (f + debut) / fps);
           const fi = piste.fonduEntree ? Math.min(1, f / (piste.fonduEntree * fps)) : 1;
           const fo = piste.fonduSortie ? Math.min(1, (total - f) / (piste.fonduSortie * fps)) : 1;
           return v * Math.max(0, Math.min(fi, fo));

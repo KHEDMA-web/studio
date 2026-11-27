@@ -546,6 +546,9 @@ function BlocClip({ c, projet, places, pps, choisi, choisir, modifier }: {
           <div key={k} style={{ backgroundImage: src ? `url("${src}")` : undefined }} />
         ))}
       </div>
+      {(c.cles ?? []).map((k, n) => (
+        <span key={n} className="tl-cle" style={{ left: k.t * pps }} title={`Image clé à ${k.t.toFixed(2)} s : zoom ${(k.zoom ?? 1).toFixed(2)}`} aria-hidden="true" />
+      ))}
       <div className="tl-clip-nom">
         {i + 1} · {c.source.split("/").pop()} <em>{c.duree.toFixed(1).replace(".", ",")} s</em>
       </div>
@@ -726,6 +729,9 @@ function BlocAudio({ piste, type, onde, pps, hauteur, choisi, choisir, modifier,
         >
           <canvas ref={toile} style={{ width: "100%", height: hauteur - 8 }} aria-hidden="true" />
           <span>{piste.fichier.split("/").pop()}</span>
+          {(piste.niveaux ?? []).map((n, k) => (
+            <span key={k} className="tl-cle niveau" style={{ left: (n.t - (piste.debut ?? 0)) * pps, top: `${(1 - Math.min(1.5, n.v) / 1.5) * 100}%` }} title={`Niveau ${Math.round(n.v * 100)} % à ${n.t.toFixed(2)} s`} aria-hidden="true" />
+          ))}
           <div className="tl-bord gauche" title="Couper le début" onPointerDown={(e) => rogner(e, "gauche")} />
           <div className="tl-bord droite" title="Couper la fin" onPointerDown={(e) => rogner(e, "droite")} />
         </div>

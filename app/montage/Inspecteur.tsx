@@ -2,7 +2,7 @@
 import { cloneElement, useEffect, useId, useMemo, useState, type ReactElement, type ReactNode } from "react";
 import LOOKS from "../../engine/etalonnage/looks.json";
 import { STYLES_SOUS_TITRES } from "../../engine/sous-titres/styles";
-import { placerClips } from "../../engine/montage/calcul";
+import { cadrageA, placerClips } from "../../engine/montage/calcul";
 import type { Clip, Etalonnage, PisteAudio, ProjetMontage, ReglagesCouleur, SousTitres, TitreMontage } from "../../engine/schema";
 import { NOMS_TRANSITIONS, etiquetteM, type RefM } from "../../lib/elements-montage";
 import { poids } from "../../lib/client";
@@ -80,7 +80,7 @@ function Section({ titre, children, actions }: { titre: string; children: ReactN
 export type Onglet = "reglages" | "medias" | "moteur";
 
 /** Le panneau du milieu : réglages de l'élément choisi, médias et moteur, en onglets. Le chat a sa colonne à lui. */
-export function Inspecteur({ projet, selection, choisir, modifier, t, medias, rechargerMedias, importer, sons, outils, occupe, alerteZones, onglet, setOnglet, claudeTravaille, ouvrirCouleur }: {
+export function Inspecteur({ projet, selection, choisir, modifier, t, medias, rechargerMedias, importer, sons, outils, occupe, alerteZones, onglet, setOnglet, claudeTravaille, ouvrirCouleur, allerA }: {
   projet: ProjetMontage;
   selection: RefM | null;
   choisir: (r: RefM | null) => void;
@@ -97,6 +97,7 @@ export function Inspecteur({ projet, selection, choisir, modifier, t, medias, re
   setOnglet: (o: Onglet) => void;
   claudeTravaille: boolean;
   ouvrirCouleur: () => void;
+  allerA: (s: number) => void;
 }) {
   return (
     <div className="carte inspecteur" style={{ padding: 0, marginBottom: 0 }}>
@@ -120,7 +121,7 @@ export function Inspecteur({ projet, selection, choisir, modifier, t, medias, re
           ) : onglet === "medias" ? (
             <Medias projet={projet} selection={selection} choisir={choisir} modifier={modifier} t={t} medias={medias} rechargerMedias={rechargerMedias} importer={importer} sons={sons} />
           ) : (
-            <div className="colonnes"><Reglages projet={projet} selection={selection} choisir={choisir} modifier={modifier} t={t} medias={medias} sons={sons} outils={outils} occupe={occupe} alerteZones={alerteZones} /></div>
+            <div className="colonnes"><Reglages projet={projet} selection={selection} choisir={choisir} modifier={modifier} t={t} medias={medias} sons={sons} outils={outils} occupe={occupe} alerteZones={alerteZones} allerA={allerA} /></div>
           )}
         </div>
       )}
@@ -128,7 +129,7 @@ export function Inspecteur({ projet, selection, choisir, modifier, t, medias, re
   );
 }
 
-function Reglages({ projet, selection, choisir, modifier, t, medias, sons, outils, occupe, alerteZones }: {
+function Reglages({ projet, selection, choisir, modifier, t, medias, sons, outils, occupe, alerteZones, allerA }: {
   projet: ProjetMontage;
   selection: RefM | null;
   choisir: (r: RefM | null) => void;
@@ -139,6 +140,7 @@ function Reglages({ projet, selection, choisir, modifier, t, medias, sons, outil
   outils: Outils;
   occupe: string | null;
   alerteZones?: string | null;
+  allerA: (s: number) => void;
 }) {
   const titre = selection ? etiquetteM(selection, projet).slice(1, -1) : "Projet";
   return (
@@ -147,7 +149,7 @@ function Reglages({ projet, selection, choisir, modifier, t, medias, sons, outil
       {!selection || selection.type === "etalonnage" ? (
         <ReglagesProjet projet={projet} modifier={modifier} />
       ) : selection.type === "clip" && projet.clips[selection.index] ? (
-        <ReglagesClip projet={projet} i={selection.index} choisir={choisir} modifier={modifier} t={t} medias={medias} outils={outils} occupe={occupe} />
+        <ReglagesClip projet={projet} i={selection.index} choisir={choisir} modifier={modifier} t={t} medias={medias} outils={outils} occupe={occupe} allerA={allerA} />
       ) : selection.type === "transition" && projet.clips[selection.index] ? (
         <ReglagesTransition projet={projet} i={selection.index} modifier={modifier} />
       ) : selection.type === "mot" && projet.sousTitres?.mots[selection.index] ? (
@@ -155,7 +157,7 @@ function Reglages({ projet, selection, choisir, modifier, t, medias, sons, outil
       ) : selection.type === "sous-titres" ? (
         <ReglagesSousTitres projet={projet} modifier={modifier} outils={outils} occupe={occupe} alerteZones={alerteZones} />
       ) : selection.type === "voix" || selection.type === "musique" ? (
-        <ReglagesAudio key={selection.type} projet={projet} type={selection.type} modifier={modifier} medias={medias} />
+        <ReglagesAudio key={selection.type} projet={projet} type={selection.type} modifier={modifier} medias={medias} t={t} />
       ) : selection.type === "incrustation" && projet.incrustations?.[selection.index] ? (
         <ReglagesIncrustation projet={projet} i={selection.index} choisir={choisir} modifier={modifier} medias={medias} />
       ) : selection.type === "titre" && projet.titres?.[selection.index] ? (
@@ -237,7 +239,7 @@ function ReglagesProjet({ projet, modifier }: { projet: ProjetMontage; modifier:
 
 // ------------------------------------------------------------------ clip
 
-function ReglagesClip({ projet, i, choisir, modifier, t, medias, outils, occupe }: {
+function ReglagesClip({ projet, i, choisir, modifier, t, medias, outils, occupe, allerA }: {
   projet: ProjetMontage;
   i: number;
   choisir: (r: RefM | null) => void;
@@ -246,6 +248,7 @@ function ReglagesClip({ projet, i, choisir, modifier, t, medias, outils, occupe 
   medias: Media[];
   outils: Outils;
   occupe: string | null;
+  allerA: (s: number) => void;
 }) {
   const c = projet.clips[i];
   const dureeSource = useDuree(c.type === "video" ? c.source : null) ?? 0;
@@ -303,11 +306,56 @@ function ReglagesClip({ projet, i, choisir, modifier, t, medias, outils, occupe 
         )}
       </Section>
 
-      <Section titre="Cadrage et mouvement">
-        <Curseur nom="Zoom au début" valeur={c.cadrage?.zoomDebut} defaut={1} min={1} max={2} surChange={(v) => majCadrage({ zoomDebut: v }, "zoomDebut")} />
-        <Curseur nom="Zoom à la fin" valeur={c.cadrage?.zoomFin ?? c.cadrage?.zoomDebut} defaut={1} min={1} max={2} surChange={(v) => majCadrage({ zoomFin: v }, "zoomFin")} />
-        <Curseur nom="Décalage ↔" valeur={c.cadrage?.x} defaut={0} min={-1} max={1} surChange={(v) => majCadrage({ x: v }, "x")} />
-        <Curseur nom="Décalage ↕" valeur={c.cadrage?.y} defaut={0} min={-1} max={1} surChange={(v) => majCadrage({ y: v }, "y")} />
+      <Section
+        titre="Cadrage et mouvement"
+        actions={
+          <button
+            className="petit"
+            disabled={!(t >= place.debut && t <= place.fin)}
+            title="Pose une image clé à l'endroit du curseur, avec le cadrage actuel : règle-la ensuite (zoom, position)"
+            onClick={() => {
+              const local = round(Math.min(c.duree, Math.max(0, t - place.debut)));
+              const ici = cadrageA(c, local);
+              // la première image clé reprend aussi le cadrage du début, pour que le plan ne saute pas
+              const base = c.cles?.length ? c.cles : [{ t: 0, zoom: round(cadrageA(c, 0).zoom), x: round(cadrageA(c, 0).x), y: round(cadrageA(c, 0).y) }];
+              const cles = [...base.filter((k) => Math.abs(k.t - local) > 0.02), { t: local, zoom: round(ici.zoom), x: round(ici.x), y: round(ici.y) }].sort((a, b) => a.t - b.t);
+              maj({ cles }, `cle-${Date.now()}`);
+            }}
+          >
+            ◆ Image clé au curseur
+          </button>
+        }
+      >
+        {c.cles?.length ? (
+          <>
+            <p className="aide petite">Le cadrage suit les images clés (en douceur entre deux). Règle chacune ; « ◆ » ajoute une étape au curseur.</p>
+            {c.cles.map((k, n) => {
+              const majCle = (m: Partial<typeof k>, cle: string) => maj({ cles: c.cles!.map((x, q) => (q === n ? { ...x, ...m } : x)).sort((a, b) => a.t - b.t) }, `cle-${n}-${cle}`);
+              return (
+                <div key={n} className="cle-bloc">
+                  <div className="ligne" style={{ marginBottom: 2 }}>
+                    <strong className="petit-titre">◆ {k.t.toFixed(2).replace(".", ",")} s</strong>
+                    <button className="petit" onClick={() => allerA(place.debut + k.t)} title="Placer le curseur sur cette image clé">Aller</button>
+                    <button className="petit danger" onClick={() => maj({ cles: c.cles!.length > 1 ? c.cles!.filter((_, q) => q !== n) : undefined }, `cle-suppr-${Date.now()}`)}>Retirer</button>
+                  </div>
+                  <Curseur nom="Moment" valeur={k.t} defaut={k.t} min={0} max={c.duree} unite="s" surChange={(v) => majCle({ t: round(v) }, "t")} />
+                  <Curseur nom="Zoom" valeur={k.zoom} defaut={1} min={1} max={3} surChange={(v) => majCle({ zoom: round(v) }, "zoom")} />
+                  <Curseur nom="Décalage ↔" valeur={k.x} defaut={0} min={-1} max={1} surChange={(v) => majCle({ x: round(v) }, "x")} />
+                  <Curseur nom="Décalage ↕" valeur={k.y} defaut={0} min={-1} max={1} surChange={(v) => majCle({ y: round(v) }, "y")} />
+                </div>
+              );
+            })}
+            <button className="petit" onClick={() => maj({ cles: undefined }, `cles-zero-${Date.now()}`)}>Retirer toutes les images clés</button>
+          </>
+        ) : (
+          <>
+            <Curseur nom="Zoom au début" valeur={c.cadrage?.zoomDebut} defaut={1} min={1} max={2} surChange={(v) => majCadrage({ zoomDebut: v }, "zoomDebut")} />
+            <Curseur nom="Zoom à la fin" valeur={c.cadrage?.zoomFin ?? c.cadrage?.zoomDebut} defaut={1} min={1} max={2} surChange={(v) => majCadrage({ zoomFin: v }, "zoomFin")} />
+            <Curseur nom="Décalage ↔" valeur={c.cadrage?.x} defaut={0} min={-1} max={1} surChange={(v) => majCadrage({ x: v }, "x")} />
+            <Curseur nom="Décalage ↕" valeur={c.cadrage?.y} defaut={0} min={-1} max={1} surChange={(v) => majCadrage({ y: v }, "y")} />
+            <p className="aide petite">Pour un mouvement plus libre (zoom qui avance puis recule, recadrage au milieu du plan) : « ◆ Image clé au curseur ».</p>
+          </>
+        )}
       </Section>
 
       <Section titre="Raccord couleur (ce plan seulement)" actions={<button className="petit" onClick={() => maj({ correction: undefined }, `reset-${Date.now()}`)}>Zéro</button>}>
@@ -623,7 +671,7 @@ function ReglagesSousTitres({ projet, modifier, outils, occupe, alerteZones }: {
 
 // ------------------------------------------------------------------ sons
 
-function ReglagesAudio({ projet, type, modifier, medias }: { projet: ProjetMontage; type: "voix" | "musique"; modifier: Modifier; medias: Media[] }) {
+function ReglagesAudio({ projet, type, modifier, medias, t }: { projet: ProjetMontage; type: "voix" | "musique"; modifier: Modifier; medias: Media[]; t: number }) {
   const piste = projet[type];
   const maj = (m: Partial<PisteAudio>, cle: string) => modifier((p) => (p[type] ? { ...p, [type]: { ...p[type]!, ...m } } : p), `${type}-${cle}`);
   const sons = medias.filter((m) => m.type === "audio" && m.groupe !== "sfx");
@@ -687,6 +735,26 @@ function ReglagesAudio({ projet, type, modifier, medias }: { projet: ProjetMonta
       {type === "musique" && (
         <Curseur nom="Sous la voix" valeur={piste.sousVoix ?? piste.volume} defaut={piste.volume ?? 1} min={0} max={1.5} surChange={(v) => maj({ sousVoix: v }, "sousVoix")} />
       )}
+      <div className="section-titre" style={{ marginTop: 8 }}>
+        <strong>Niveaux (images clés)</strong>
+        <button
+          className="petit"
+          style={{ marginLeft: "auto" }}
+          title="Pose un point de volume au curseur : baisse-le pour faire passer une phrase, remonte-le après"
+          onClick={() => maj({ niveaux: [...(piste.niveaux ?? []).filter((n) => Math.abs(n.t - t) > 0.05), { t: round(t), v: 1 }].sort((a, b) => a.t - b.t) }, `niveau-${Date.now()}`)}
+        >
+          ◆ Point au curseur
+        </button>
+      </div>
+      {(piste.niveaux ?? []).map((n, k) => (
+        <div key={k} className="ligne niveau">
+          <span className="petit-titre">◆ {n.t.toFixed(2).replace(".", ",")} s</span>
+          <input type="range" min={0} max={1.5} step={0.01} value={n.v} aria-label={`Niveau à ${n.t.toFixed(1)} s`} onChange={(e) => maj({ niveaux: piste.niveaux!.map((x, q) => (q === k ? { ...x, v: Number(e.target.value) } : x)) }, `niveau-${k}`)} />
+          <span className="aide petite" style={{ margin: 0 }}>{Math.round(n.v * 100)} %</span>
+          <button className="petit danger" onClick={() => maj({ niveaux: piste.niveaux!.length > 1 ? piste.niveaux!.filter((_, q) => q !== k) : undefined }, `niveau-suppr-${Date.now()}`)} aria-label="Retirer ce point">×</button>
+        </div>
+      ))}
+      {!(piste.niveaux ?? []).length && <p className="aide petite">Deux points suffisent pour une rampe : un à 100 % avant le passage, un à 20 % dedans.</p>}
       <Curseur nom="Fondu d'entrée" valeur={piste.fonduEntree} defaut={0} min={0} max={4} unite="s" surChange={(v) => maj({ fonduEntree: v }, "fe")} />
       <Curseur nom="Fondu de sortie" valeur={piste.fonduSortie} defaut={0} min={0} max={4} unite="s" surChange={(v) => maj({ fonduSortie: v }, "fs")} />
       {type === "musique" && <p className="aide petite">« Sous la voix » : volume de la musique pendant que la voix parle (elle remonte entre les phrases).</p>}

@@ -168,6 +168,8 @@ export const ClipSchema = z.object({
       y: z.number().optional(),
     })
     .optional(),
+  // images clés du cadrage : t en secondes depuis le début du plan. S'il y en a, elles remplacent zoomDebut/zoomFin.
+  cles: z.array(z.object({ t: z.number(), zoom: z.number().optional(), x: z.number().optional(), y: z.number().optional() })).optional(),
   correction: z
     .object({ exposition: z.number().optional(), contraste: z.number().optional(), saturation: z.number().optional(), temperature: z.number().optional() })
     .optional(), // raccord entre plans, avant le look du projet
@@ -245,6 +247,8 @@ export const PisteAudioSchema = z.object({
   fonduEntree: z.number().optional(),
   fonduSortie: z.number().optional(),
   sousVoix: z.number().optional(), // volume quand la voix parle (ducking), ex. 0.35
+  // images clés du volume : t en secondes sur la timeline, v = multiplicateur (1 = inchangé, 0 = coupé)
+  niveaux: z.array(z.object({ t: z.number(), v: z.number() })).optional(),
 });
 
 export const ProjetMontageSchema = z.object({

@@ -932,6 +932,7 @@ export default function PageMontage() {
             onglet={onglet}
             setOnglet={setOnglet}
             claudeTravaille={claudeTravaille}
+            allerA={allerA}
             ouvrirCouleur={() => {
               // le plan choisi devient la cible ; sinon tout le film
               setCibleCouleur(selection?.type === "clip" ? selection.index : "film");

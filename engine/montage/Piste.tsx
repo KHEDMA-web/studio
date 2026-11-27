@@ -3,7 +3,7 @@ import { continueRender, delayRender, Sequence, Solid, staticFile, useCurrentFra
 import { Audio, Video } from "@remotion/media";
 import { compositeur } from "./compositeur";
 import { gradeNeutre, gradeVersTexture } from "../etalonnage/grade";
-import { adoucir, etatPiste, type ClipPlace } from "./calcul";
+import { cadrageA, etatPiste, type ClipPlace } from "./calcul";
 import { useEffetsEtalonnage } from "../etalonnage/etalonnage";
 import type { Etalonnage } from "../schema";
 
@@ -14,7 +14,7 @@ import type { Etalonnage } from "../schema";
 type Dessin = (id: string, frameAbs: number, signature: string) => void;
 
 // ce qui change le dessin d'un plan : s'il change, le plan est redessiné même sur la même image
-const signature = (c: ClipPlace) => JSON.stringify([c.source, c.duree, c.entree, c.vitesse, c.cadrage]);
+const signature = (c: ClipPlace) => JSON.stringify([c.source, c.duree, c.entree, c.vitesse, c.cadrage, c.cles]);
 type Dims = { w: number; h: number };
 
 const dimensions = (src: CanvasImageSource): Dims => {
@@ -30,10 +30,8 @@ const dessinerPlan = (canvas: HTMLCanvasElement, src: CanvasImageSource, clip: C
   const H = canvas.height;
   const { w, h } = dimensions(src);
   if (!w || !h) return;
-  const c = clip.cadrage ?? {};
-  const z0 = c.zoomDebut ?? 1;
-  const z1 = c.zoomFin ?? z0;
-  const zoom = z0 + (z1 - z0) * adoucir(tLocal / clip.duree);
+  const c = cadrageA(clip, tLocal);
+  const zoom = c.zoom;
   const echelle = Math.max(W / w, H / h) * zoom;
   const dw = w * echelle;
   const dh = h * echelle;

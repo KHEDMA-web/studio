@@ -53,6 +53,38 @@ export const etatPiste = (places: ClipPlace[], t: number) => {
   return dernier ? { a: dernier, b: null, progres: 0, transition: null } : null;
 };
 
+/** Cadrage d'un plan à l'instant tLocal : images clés s'il y en a, sinon zoom de début à fin. */
+export const cadrageA = (clip: Clip, tLocal: number): { zoom: number; x: number; y: number } => {
+  const c = clip.cadrage ?? {};
+  const cles = clip.cles?.length ? [...clip.cles].sort((a, b) => a.t - b.t) : null;
+  if (!cles) {
+    const z0 = c.zoomDebut ?? 1;
+    const z1 = c.zoomFin ?? z0;
+    return { zoom: z0 + (z1 - z0) * adoucir(tLocal / Math.max(0.001, clip.duree)), x: c.x ?? 0, y: c.y ?? 0 };
+  }
+  const val = (k: (typeof cles)[number]) => ({ zoom: k.zoom ?? 1, x: k.x ?? 0, y: k.y ?? 0 });
+  if (tLocal <= cles[0].t) return val(cles[0]);
+  const dernier = cles[cles.length - 1];
+  if (tLocal >= dernier.t) return val(dernier);
+  let i = 0;
+  while (i < cles.length - 2 && tLocal > cles[i + 1].t) i++;
+  const a = val(cles[i]);
+  const b = val(cles[i + 1]);
+  const u = adoucir((tLocal - cles[i].t) / Math.max(0.001, cles[i + 1].t - cles[i].t));
+  return { zoom: a.zoom + (b.zoom - a.zoom) * u, x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u };
+};
+
+/** Multiplicateur de volume d'une piste son à l'instant t (images clés de niveau, interpolées en ligne droite). */
+export const niveauA = (niveaux: { t: number; v: number }[] | undefined, t: number) => {
+  if (!niveaux?.length) return 1;
+  const n = [...niveaux].sort((a, b) => a.t - b.t);
+  if (t <= n[0].t) return n[0].v;
+  if (t >= n[n.length - 1].t) return n[n.length - 1].v;
+  let i = 0;
+  while (i < n.length - 2 && t > n[i + 1].t) i++;
+  return n[i].v + ((n[i + 1].v - n[i].v) * (t - n[i].t)) / Math.max(0.001, n[i + 1].t - n[i].t);
+};
+
 /** Courbe douce pour les mouvements de cadrage. */
 export const adoucir = (x: number) => {
   const t = Math.min(1, Math.max(0, x));

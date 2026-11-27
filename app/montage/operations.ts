@@ -1,4 +1,4 @@
-import { placerClips } from "../../engine/montage/calcul";
+import { cadrageA, placerClips } from "../../engine/montage/calcul";
 import type { Clip, ProjetMontage } from "../../engine/schema";
 
 // Opérations de montage, sans effet de bord : chacune prend un projet et en renvoie un nouveau.
@@ -41,7 +41,8 @@ export const couperAuCurseur = (p: ProjetMontage, t: number): { projet: ProjetMo
   if (i === undefined) return null;
   const c = p.clips[i];
   const local = t - places[i].debut;
-  const premier: Clip = { ...c, duree: round(local), transition: undefined };
+  const cles = couperCles(c, local);
+  const premier: Clip = { ...c, duree: round(local), transition: undefined, ...(cles.avant ? { cles: cles.avant } : {}) };
   const z0 = c.cadrage?.zoomDebut ?? 1;
   const z1 = c.cadrage?.zoomFin ?? z0;
   const zMilieu = round(z0 + (z1 - z0) * (local / c.duree));
@@ -52,10 +53,23 @@ export const couperAuCurseur = (p: ProjetMontage, t: number): { projet: ProjetMo
     duree: round(c.duree - local),
     entree: c.type === "video" ? round((c.entree ?? 0) + local * (c.vitesse ?? 1)) : c.entree,
     cadrage: c.cadrage ? { ...c.cadrage, zoomDebut: zMilieu } : undefined,
+    ...(cles.apres ? { cles: cles.apres } : {}),
   };
   const clips = [...p.clips];
   clips.splice(i, 1, premier, second);
   return { projet: majClips(p, clips), index: i + 1 };
+};
+
+/** Images clés d'un plan coupé à `local` secondes : chaque morceau garde les siennes (recalées sur son début),
+ *  plus une image clé à l'endroit de la coupe pour que le mouvement ne saute pas. */
+const couperCles = (c: Clip, local: number) => {
+  if (!c.cles?.length) return { avant: undefined, apres: undefined };
+  const ici = cadrageA(c, local);
+  const pointe = { t: round(local), zoom: round(ici.zoom), x: round(ici.x), y: round(ici.y) };
+  return {
+    avant: [...c.cles.filter((k) => k.t < local - 0.01), pointe],
+    apres: [{ ...pointe, t: 0 }, ...c.cles.filter((k) => k.t > local + 0.01).map((k) => ({ ...k, t: round(k.t - local) }))],
+  };
 };
 
 export const deplacerClip = (p: ProjetMontage, de: number, vers: number): ProjetMontage => {
@@ -118,12 +132,14 @@ export const rognerAuCurseur = (p: ProjetMontage, t: number, cote: "debut" | "fi
   const c = p.clips[i];
   const local = t - places[i].debut;
   const clips = [...p.clips];
+  const cles = couperCles(c, local);
   if (cote === "fin") {
-    clips[i] = { ...c, duree: round(local) };
+    clips[i] = { ...c, duree: round(local), ...(cles.avant ? { cles: cles.avant } : {}) };
     return { projet: majClips(p, clips), index: i, aller: places[i].debut + local };
   }
   clips[i] = {
     ...c,
+    ...(cles.apres ? { cles: cles.apres } : {}),
     duree: round(c.duree - local),
     ...(c.type === "video" ? { entree: round((c.entree ?? 0) + local * (c.vitesse ?? 1)) } : {}),
   };

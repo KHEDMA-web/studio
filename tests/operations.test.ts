@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { placerClips, dureeProjet } from "../engine/montage/calcul";
+import { cadrageA, niveauA, placerClips, dureeProjet } from "../engine/montage/calcul";
 import type { ProjetMontage } from "../engine/schema";
 import { alignerTexte, appliquerTexte, couperAuCurseur, couperPlages, motsDesPlans, plagesEffacees, remplacerParSegments, rognerAuCurseur, suivreVoix } from "../app/montage/operations";
 
@@ -107,5 +107,26 @@ describe("montage par le texte", () => {
     expect(q.sousTitres!.mots.map((m) => m.texte)).toEqual(["Bonjour", "le", "produit"]);
     expect(q.sousTitres!.mots[1].debut).toBeCloseTo(4 - 1.17, 2);
     expect(q.titres![0].debut).toBeCloseTo(5 - 1.17, 2);
+  });
+});
+
+describe("images clés", () => {
+  it("le cadrage suit les images clés, en douceur entre deux", () => {
+    const c = { id: "a", source: "a.mp4", type: "video" as const, duree: 4, cles: [{ t: 0, zoom: 1 }, { t: 2, zoom: 1.5, x: 0.4 }] };
+    expect(cadrageA(c, 0).zoom).toBe(1);
+    expect(cadrageA(c, 1).zoom).toBeCloseTo(1.25, 3);
+    expect(cadrageA(c, 3)).toEqual({ zoom: 1.5, x: 0.4, y: 0 });
+  });
+  it("couper un plan garde ses images clés de chaque côté, recalées", () => {
+    const p = projet();
+    p.clips[0].cles = [{ t: 0, zoom: 1 }, { t: 8, zoom: 2 }];
+    const r = couperAuCurseur(p, 4)!;
+    expect(r.projet.clips[0].cles!.map((k) => k.t)).toEqual([0, 4]);
+    expect(r.projet.clips[1].cles!.map((k) => k.t)).toEqual([0, 4]);
+    expect(r.projet.clips[1].cles![0].zoom).toBeCloseTo(cadrageA(p.clips[0], 4).zoom, 3);
+  });
+  it("le niveau du son s'interpole entre les points", () => {
+    const n = [{ t: 2, v: 1 }, { t: 4, v: 0.2 }];
+    expect([niveauA(n, 0), niveauA(n, 3), niveauA(n, 9), niveauA(undefined, 3)]).toEqual([1, 0.6, 0.2, 1]);
   });
 });

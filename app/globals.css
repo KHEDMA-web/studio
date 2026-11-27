@@ -516,3 +516,11 @@ code { background: #0f0f12; border: 1px solid var(--bord); border-radius: 5px; p
 .tl-broll .tl-bord { top: 0; }
 .tl-broll:hover .tl-bord, .tl-broll.choisi .tl-bord { background: rgba(255,207,63,0.35); }
 .media-actions button { font-size: 11px; padding: 3px 2px; }
+
+/* images clés */
+.tl-cle { position: absolute; top: 3px; width: 9px; height: 9px; margin-left: -4px; transform: rotate(45deg); background: var(--accent); border: 1px solid #111; z-index: 3; pointer-events: none; }
+.tl-cle.niveau { margin-top: -4px; background: #fff; }
+.cle-bloc { border: 1px solid var(--bord); border-radius: 8px; padding: 6px 8px; margin-bottom: 6px; }
+.petit-titre { font-size: 12.5px; }
+.ligne.niveau { gap: 8px; margin-bottom: 4px; }
+.ligne.niveau input[type=range] { flex: 1; accent-color: var(--accent); }
