@@ -166,6 +166,7 @@ def main():
     ap.add_argument("--projet", type=Path, help="projet de montage (props de la composition « montage »)")
     ap.add_argument("--modele", type=Path, help="projet fabriqué à partir d'un modèle (props : template + mood)")
     ap.add_argument("--whatsapp", action="store_true", help="ajoute une version légère 720p")
+    ap.add_argument("--format", help="autre format que celui du projet, ex. 1080x1350 (les plans sont recadrés au centre)")
     ap.add_argument("--concurrence", type=int)
     ap.add_argument("--progression", action="store_true", help="avancement en JSON ligne par ligne (pour le Studio)")
     a = ap.parse_args()
@@ -191,7 +192,11 @@ def exporter(a):
     with tempfile.TemporaryDirectory() as d:
         if a.projet:
             props = Path(d) / "props.json"
-            props.write_text(json.dumps({"projet": json.loads(a.projet.read_text(encoding="utf-8"))}, ensure_ascii=False), encoding="utf-8")
+            projet = json.loads(a.projet.read_text(encoding="utf-8"))
+            if a.format:
+                l, h = (int(x) for x in a.format.lower().split("x"))
+                projet["format"] = {**projet["format"], "largeur": l, "hauteur": h}
+            props.write_text(json.dumps({"projet": projet}, ensure_ascii=False), encoding="utf-8")
         elif a.modele:
             # un projet-modèle porte le template complet ; l'ambiance se charge par son nom
             tpl = json.loads(a.modele.read_text(encoding="utf-8"))

@@ -9,7 +9,7 @@ import { televerser } from "../../lib/client";
 import { dureeProjet, etatPiste, placerClips } from "../../engine/montage/calcul";
 import type { ProjetMontage } from "../../engine/schema";
 import { ChatStudio, type AdaptateurChat } from "../composants/ChatStudio";
-import { BarreExport, useExport } from "../composants/Export";
+import { BarresExport, useExport } from "../composants/Export";
 import { Timeline, type Modifier } from "./Timeline";
 import { Inspecteur, type Media, type Onglet, type Son } from "./Inspecteur";
 import { EspaceCouleur, sansEtalonnage, type CibleCouleur } from "./Couleur";
@@ -160,6 +160,9 @@ export default function PageMontage() {
       return !v;
     });
   const [whatsapp, setWhatsapp] = useState(false);
+  // formats d'export cochés : null = celui du projet ; les autres recadrent les plans au centre
+  const [formatsExport, setFormatsExport] = useState<(string | null)[]>([null]);
+  const menuExport = useRef<HTMLDetailsElement>(null);
   const [zones, setZones] = useState<{ voir: boolean; plateforme: Plateforme; pub: boolean }>({ voir: false, plateforme: "tiktok", pub: false });
   const joueur = useRef<PlayerRef | null>(null);
   const minuteur = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -892,7 +895,8 @@ export default function PageMontage() {
   const exp = useExport("montage", projet?.id ?? null);
   const exporter = async () => {
     if (!(await enregistrer())) return;
-    await exp.lancer({ whatsapp });
+    if (menuExport.current) menuExport.current.open = false;
+    await exp.lancer({ whatsapp, formats: formatsExport.length ? formatsExport : [null] });
   };
 
   if (!projet)
@@ -971,10 +975,35 @@ export default function PageMontage() {
         <button className={`bouton-chat${chatVisible ? " actif" : ""}`} aria-pressed={chatVisible} onClick={basculerChat} title={chatVisible ? "Masquer la colonne du chat" : "Afficher la colonne du chat"}>
           {claudeTravaille ? "Chat ⏳" : "Chat"}
         </button>
-        <label className="option-export" title="Ajoute une version légère 720p, pour l'envoyer sur WhatsApp">
-          <input type="checkbox" checked={whatsapp} onChange={(e) => setWhatsapp(e.target.checked)} /> WhatsApp
-        </label>
-        <button className="principal" disabled={exp.enCours || (!projet.clips.length && !projet.titres?.length)} onClick={exporter}>{exp.enCours ? "Export…" : "Exporter"}</button>
+        <details className="menu-export" ref={menuExport}>
+          <summary className="principal" aria-disabled={!projet.clips.length && !projet.titres?.length}>
+            {exp.enCours ? `Export… ${exp.taches.filter((x) => x.etat === "en-attente").length ? `(+${exp.taches.filter((x) => x.etat === "en-attente").length})` : ""}` : "Exporter"} ▾
+          </summary>
+          <div className="menu-export-corps">
+            <p className="petit-titre">Formats</p>
+            {([
+              [null, `Format du projet (${projet.format.largeur}×${projet.format.hauteur})`],
+              ["1080x1920", "9:16 · TikTok, Reels, Shorts, story"],
+              ["1080x1350", "4:5 · post Instagram, Facebook"],
+              ["1080x1080", "1:1 · carré"],
+              ["1920x1080", "16:9 · YouTube, écran"],
+            ] as [string | null, string][])
+              .filter(([f], k) => k === 0 || f !== `${projet.format.largeur}x${projet.format.hauteur}`)
+              .map(([f, nom]) => (
+                <label key={f ?? "projet"} className="choix-format">
+                  <input type="checkbox" checked={formatsExport.includes(f)} onChange={(e) => setFormatsExport((l) => (e.target.checked ? [...l, f] : l.filter((x) => x !== f)))} />
+                  {nom}
+                </label>
+              ))}
+            <p className="aide petite">Un autre format recadre les plans au centre ; titres et sous-titres se replacent seuls. Les exports passent l&apos;un après l&apos;autre.</p>
+            <label className="choix-format" title="Ajoute une version légère 720p, pour l'envoyer sur WhatsApp">
+              <input type="checkbox" checked={whatsapp} onChange={(e) => setWhatsapp(e.target.checked)} /> + version WhatsApp (720p, légère)
+            </label>
+            <button className="principal" disabled={!formatsExport.length || (!projet.clips.length && !projet.titres?.length)} onClick={exporter}>
+              Lancer {formatsExport.length > 1 ? `${formatsExport.length} exports` : "l'export"}
+            </button>
+          </div>
+        </details>
         <details className="menu-studio">
           <summary aria-label="Menu du Studio">☰</summary>
           <nav>
@@ -1026,7 +1055,7 @@ export default function PageMontage() {
           <button className="petit" style={{ marginLeft: 10 }} onClick={() => setMessage(null)} aria-label="Fermer le message">×</button>
         </div>
       )}
-      {exp.tache && <BarreExport tache={exp.tache} annuler={exp.annuler} fermer={exp.fermer} />}
+      <BarresExport exp={exp} />
       {confirmation && (
         <div className="confirmer">
           {confirmation.texte}
