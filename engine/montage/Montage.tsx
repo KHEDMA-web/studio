@@ -6,6 +6,7 @@ import { placerClips } from "./calcul";
 import { Piste } from "./Piste";
 import { SousTitres } from "../sous-titres/SousTitres";
 import { Titres } from "./Titres";
+import { Incrustations } from "./Incrustations";
 import type { Mot, PisteAudio, ProjetMontage } from "../schema";
 
 chargerPolices();
@@ -71,6 +72,7 @@ export const Montage: React.FC<MontageProps> = ({ projet }) => {
   return (
     <AbsoluteFill style={{ backgroundColor: "#000" }}>
       <Piste places={places} etalonnage={projet.etalonnage} />
+      {projet.incrustations?.length ? <Incrustations items={projet.incrustations} etalonnage={projet.etalonnage} /> : null}
       {projet.titres?.length ? <Titres titres={projet.titres} /> : null}
       {projet.sousTitres ? <SousTitres st={projet.sousTitres} /> : null}
       {projet.voix ? <PisteSon piste={projet.voix} duree={duree} /> : null}

@@ -12,6 +12,7 @@ export type RefM =
   | { type: "mot"; index: number }
   | { type: "bruitage"; index: number }
   | { type: "titre"; index: number }
+  | { type: "incrustation"; index: number } // B-roll / image dans l'image
   | { type: "sous-titres" }
   | { type: "voix" }
   | { type: "musique" }
@@ -25,7 +26,7 @@ export const NOMS_TRANSITIONS: string[] = (GL_TRANSITIONS as { name: string }[])
 /** data-el="clip:2" → { type: "clip", index: 2 } */
 export const lireRefM = (s: string): RefM | null => {
   const [type, n] = s.split(":");
-  if (["clip", "transition", "mot", "bruitage", "titre"].includes(type)) return { type, index: Number(n) } as RefM;
+  if (["clip", "transition", "mot", "bruitage", "titre", "incrustation"].includes(type)) return { type, index: Number(n) } as RefM;
   if (["sous-titres", "voix", "musique", "etalonnage"].includes(type)) return { type } as RefM;
   return null;
 };
@@ -53,6 +54,10 @@ export const etiquetteM = (r: RefM, p: ProjetMontage) => {
     case "bruitage": {
       const b = p.bruitages?.[r.index];
       return b ? `[Bruitage ${b.son} · ${temps(b.t)}]` : `[Bruitage ${r.index + 1}]`;
+    }
+    case "incrustation": {
+      const x = p.incrustations?.[r.index];
+      return x ? `[B-roll ${r.index + 1} · ${temps(x.debut)}]` : `[B-roll ${r.index + 1}]`;
     }
     case "titre": {
       const t = p.titres?.[r.index];
@@ -82,6 +87,8 @@ export const cheminM = (r: RefM) => {
       return `bruitages[${r.index}]`;
     case "titre":
       return `titres[${r.index}]`;
+    case "incrustation":
+      return `incrustations[${r.index}]`;
     case "sous-titres":
       return "sousTitres (sans la liste des mots)";
     default:
@@ -106,6 +113,8 @@ export const valeurM = (p: ProjetMontage, r: RefM) => {
       return resume(p.bruitages?.[r.index]);
     case "titre":
       return resume(p.titres?.[r.index]);
+    case "incrustation":
+      return resume(p.incrustations?.[r.index]);
     case "sous-titres": {
       if (!p.sousTitres) return "aucun";
       const { mots, ...reste } = p.sousTitres;
@@ -182,6 +191,13 @@ export const rapideTexteM = (p: ProjetMontage, r: RefM, message: string): { doc:
   if (r.type === "bruitage" && p.bruitages?.[r.index]) {
     if (pourcent && veutVolume) return { doc: { ...p, bruitages: p.bruitages.map((b, i) => (i === r.index ? { ...b, volume: Math.min(1.5, nombre(pourcent[1]) / 100) } : b)) }, quoi: `volume à ${pourcent[1]} %` };
     if (secondes && !pourcent) return { doc: { ...p, bruitages: p.bruitages.map((b, i) => (i === r.index ? { ...b, t: nombre(secondes[1]) } : b)) }, quoi: `placé à ${secondes[1]} s` };
+    return null;
+  }
+  if (r.type === "incrustation" && p.incrustations?.[r.index]) {
+    const x = p.incrustations[r.index];
+    const maj = (m: Partial<typeof x>, quoi: string) => ({ doc: { ...p, incrustations: p.incrustations!.map((y, i) => (i === r.index ? { ...y, ...m } : y)) }, quoi });
+    if (pourcent && veutVolume) return maj({ volume: Math.min(1.5, nombre(pourcent[1]) / 100) }, `son à ${pourcent[1]} %`);
+    if (secondes && !pourcent) return maj({ duree: Math.max(0.2, nombre(secondes[1])) }, `durée ${secondes[1]} s`);
     return null;
   }
   if (r.type === "transition" && p.clips[r.index]?.transition && secondes && !pourcent) {

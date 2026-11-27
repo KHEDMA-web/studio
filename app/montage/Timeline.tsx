@@ -13,7 +13,7 @@ export type Modifier = (fn: (p: ProjetMontage) => ProjetMontage, cle?: string) =
 
 const ETIQ = 92;
 // hauteurs des pistes : les six tiennent ensemble sur un écran de portable (1366 × 768)
-const H = { regle: 22, video: 58, titres: 24, mots: 26, voix: 36, musique: 34, bruitages: 24 };
+const H = { regle: 22, video: 54, broll: 26, titres: 24, mots: 24, voix: 32, musique: 30, bruitages: 24 };
 const PAS = [0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60];
 // bornes du zoom, en pixels par seconde : du film entier au détail de l'image
 const PPS_MIN = 8;
@@ -283,6 +283,7 @@ export function Timeline({ projet, frame, enLecture, selection, choisir, allerA,
         <div className="tl-etiquettes" style={{ width: ETIQ }}>
           <div style={{ height: H.regle }} />
           <div style={{ height: H.video }}>Vidéo</div>
+          <div style={{ height: H.broll }} title="Plans posés par-dessus : plans de coupe, images dans l'image">B-roll</div>
           <div style={{ height: H.titres }}>
             Titres
             <button className="tl-m" onClick={(e) => { e.stopPropagation(); ajouterTitre(); }} title="Ajouter un titre au curseur (T)" aria-label="Ajouter un titre au curseur">+</button>
@@ -349,6 +350,14 @@ export function Timeline({ projet, frame, enLecture, selection, choisir, allerA,
                 );
               })}
               {!places.length && <div className="tl-vide">Ajoute des vidéos ou des photos depuis l&apos;onglet Médias.</div>}
+            </div>
+
+            {/* B-roll : posés par-dessus la piste vidéo, on les glisse, les bords les raccourcissent */}
+            <div className="tl-piste" style={{ height: H.broll }} onPointerDown={fond}>
+              {(projet.incrustations ?? []).map((x, i) => (
+                <BlocIncrustation key={x.id} x={x} i={i} pps={pps} choisi={sel({ type: "incrustation", index: i })} choisir={choisir} modifier={modifier} aimanter={aimanter} aimant={aimant} />
+              ))}
+              {!(projet.incrustations ?? []).length && <div className="tl-vide">B-roll : onglet Médias, « + B-roll » sur une vidéo ou une photo (posée au curseur).</div>}
             </div>
 
             {/* titres animés : on les glisse, les bords les rallongent */}
@@ -542,6 +551,71 @@ function BlocClip({ c, projet, places, pps, choisi, choisir, modifier }: {
       </div>
       <div className="tl-bord gauche" onPointerDown={bord("gauche")} />
       <div className="tl-bord droite" onPointerDown={bord("droite")} />
+    </div>
+  );
+}
+
+/** Un B-roll sur sa piste : glisser le déplace ; bord gauche = couper le début, bord droit = la fin. */
+function BlocIncrustation({ x, i, pps, choisi, choisir, modifier, aimanter, aimant }: {
+  x: NonNullable<ProjetMontage["incrustations"]>[number];
+  i: number;
+  pps: number;
+  choisi: boolean;
+  choisir: (r: RefM | null) => void;
+  modifier: Modifier;
+  aimanter: (v: number, actif: boolean) => number;
+  aimant: boolean;
+}) {
+  const dureeSource = useDuree(x.type === "video" ? x.source : null);
+  const [image] = useVignettes(x.source, x.type, [(x.entree ?? 0) + Math.min(0.5, x.duree / 2)]);
+  const maj = (fn: (y: typeof x) => typeof x, cle: string) =>
+    modifier((p) => ({ ...p, incrustations: (p.incrustations ?? []).map((y, k) => (k === i ? fn(y) : y)) }), cle);
+  const v = x.vitesse ?? 1;
+  const maxDuree = x.type === "video" && dureeSource ? (dureeSource - (x.entree ?? 0)) / v : 600;
+  return (
+    <div
+      {...focalisable(`B-roll ${i + 1} : ${x.source.split("/").pop()}`, () => choisir({ type: "incrustation", index: i }))}
+      className={`tl-broll${choisi ? " choisi" : ""}`}
+      style={{ left: x.debut * pps, width: Math.max(20, x.duree * pps) }}
+      title={`${x.source} · ${x.debut.toFixed(1)} à ${(x.debut + x.duree).toFixed(1)} s`}
+      onPointerDown={(e) => {
+        choisir({ type: "incrustation", index: i });
+        const d0 = x.debut;
+        const colle = aimant && !e.altKey;
+        const cle = `broll-${x.id}-${Date.now()}`;
+        suivre(e, (dx) => maj((y) => ({ ...y, debut: round(Math.max(0, aimanter(d0 + dx / pps, colle))) }), cle), () => {});
+      }}
+    >
+      {image && <span className="tl-broll-image" style={{ backgroundImage: `url("${image}")` }} />}
+      <span>{i + 1} · {x.source.split("/").pop()}</span>
+      <div
+        className="tl-bord gauche"
+        title="Couper le début"
+        onPointerDown={(e) => {
+          const d0 = x.debut;
+          const e0 = x.entree ?? 0;
+          const l0 = x.duree;
+          const colle = aimant && !e.altKey;
+          const cle = `broll-g-${x.id}-${Date.now()}`;
+          suivre(e, (dx) => maj((y) => {
+            const debut = Math.max(0, aimanter(d0 + dx / pps, colle));
+            // on ne peut pas reculer avant le début du fichier
+            const pris = Math.max(x.type === "video" ? -e0 / v : -d0, Math.min(l0 - 0.2, debut - d0));
+            return { ...y, debut: round(d0 + pris), duree: round(l0 - pris), ...(x.type === "video" ? { entree: round(e0 + pris * v) } : {}) };
+          }, cle), () => {});
+        }}
+      />
+      <div
+        className="tl-bord droite"
+        title="Couper la fin"
+        onPointerDown={(e) => {
+          const d0 = x.debut;
+          const l0 = x.duree;
+          const colle = aimant && !e.altKey;
+          const cle = `broll-d-${x.id}-${Date.now()}`;
+          suivre(e, (dx) => maj((y) => ({ ...y, duree: round(Math.min(maxDuree, Math.max(0.2, aimanter(d0 + l0 + dx / pps, colle) - d0))) }), cle), () => {});
+        }}
+      />
     </div>
   );
 }

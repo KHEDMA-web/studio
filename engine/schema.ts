@@ -211,6 +211,30 @@ export const TitreMontageSchema = z.object({
   animation: z.enum(["fondu", "glisse", "ressort", "machine"]).optional(), // défaut : ressort
 });
 
+/** B-roll / incrustation : un plan posé PAR-DESSUS la piste principale (plan de coupe plein écran,
+ *  image dans l'image en coin…). Il ne décale pas les plans : il a sa place à lui sur la timeline. */
+export const IncrustationSchema = z.object({
+  id: z.string(),
+  source: z.string(), // chemin dans public/
+  type: z.enum(["video", "image"]),
+  debut: z.number(), // position sur la timeline (secondes)
+  duree: z.number(),
+  entree: z.number().optional(), // point d'entrée dans la vidéo
+  vitesse: z.number().optional(),
+  volume: z.number().optional(), // 0 par défaut : on garde le son du plan principal
+  cadre: z
+    .object({
+      x: z.number().optional(), // centre, 0..1 (0,5 = milieu)
+      y: z.number().optional(),
+      taille: z.number().optional(), // part de l'image, 1 = plein écran
+      arrondi: z.number().optional(), // 0..0,5 (0,5 = rond)
+    })
+    .optional(),
+  cadrage: z.object({ zoomDebut: z.number().optional(), zoomFin: z.number().optional() }).optional(),
+  fondu: z.number().optional(), // secondes de fondu à l'entrée et à la sortie
+  grade: z.lazy(() => GradeSchema).optional(),
+});
+
 export const PisteAudioSchema = z.object({
   fichier: z.string(),
   debut: z.number().optional(),
@@ -235,6 +259,7 @@ export const ProjetMontageSchema = z.object({
   musique: PisteAudioSchema.optional(),
   bruitages: z.array(BruitageSchema.extend({ fichier: z.string().optional() })).optional(),
   titres: z.array(TitreMontageSchema).optional(), // motion par-dessus le réel (modes mixte et motion)
+  incrustations: z.array(IncrustationSchema).optional(), // B-roll et images dans l'image, par-dessus les plans
 });
 
 export type ReglagesCouleur = z.infer<typeof ReglagesCouleurSchema>;
@@ -246,6 +271,7 @@ export type Mot = z.infer<typeof MotSchema>;
 export type SousTitres = z.infer<typeof SousTitresSchema>;
 export type TitreMontage = z.infer<typeof TitreMontageSchema>;
 export type PisteAudio = z.infer<typeof PisteAudioSchema>;
+export type Incrustation = z.infer<typeof IncrustationSchema>;
 export type ProjetMontage = z.infer<typeof ProjetMontageSchema>;
 
 // ------------------------------------------------------------------ chartes (style commun vidéos, stories, posts)

@@ -175,7 +175,10 @@ type MotT = { texte: string; debut: number; fin: number };
 /** Corrige les sous-titres à partir d'un texte retapé : chaque mot gardé (ou corrigé) garde son minutage,
  *  un mot supprimé disparaît, un mot ajouté prend la place libre entre ses voisins.
  *  Alignement mot à mot (distance d'édition), comme un « comparer » de traitement de texte. */
-export const appliquerTexte = (mots: MotT[], texte: string): MotT[] => {
+export const appliquerTexte = (mots: MotT[], texte: string): MotT[] => alignerTexte(mots, texte).mots;
+
+/** Même alignement, avec en plus les mots d'origine effacés (index dans la liste d'origine). */
+export const alignerTexte = (mots: MotT[], texte: string): { mots: MotT[]; effaces: number[] } => {
   // une ponctuation tapée seule (« bienvenue ! ») se colle au mot d'avant, comme dans les sous-titres
   const nouveaux: string[] = [];
   for (const t of texte.split(/\s+/).filter(Boolean)) {
@@ -217,6 +220,7 @@ export const appliquerTexte = (mots: MotT[], texte: string): MotT[] => {
   }
   // on remonte le chemin : chaque nouveau mot reçoit le minutage de l'ancien qu'il remplace, ou rien
   const sortie: { texte: string; ancien: MotT | null }[] = [];
+  const effaces: number[] = [];
   let i = n;
   let j = m;
   while (i > 0 || j > 0) {
@@ -224,7 +228,10 @@ export const appliquerTexte = (mots: MotT[], texte: string): MotT[] => {
       sortie.push({ texte: nouveaux[j - 1], ancien: mots[i - 1] });
       i--;
       j--;
-    } else if (i > 0 && Math.abs(D[at(i, j)] - (D[at(i - 1, j)] + 1)) < 1e-4) i--;
+    } else if (i > 0 && Math.abs(D[at(i, j)] - (D[at(i - 1, j)] + 1)) < 1e-4) {
+      effaces.push(i - 1);
+      i--;
+    }
     else {
       sortie.push({ texte: nouveaux[j - 1], ancien: null });
       j--;
@@ -256,7 +263,65 @@ export const appliquerTexte = (mots: MotT[], texte: string): MotT[] => {
     }
     k = fin;
   }
-  return res;
+  return { mots: res, effaces: effaces.reverse() };
+};
+
+/** Passages à couper quand on efface des mots (montage par le texte) : de chaque groupe de mots effacés
+ *  jusqu'au mot gardé suivant (la pause disparaît avec), sans jamais entamer un mot gardé. */
+export const plagesEffacees = (mots: MotT[], effaces: number[]): [number, number][] => {
+  const e = new Set(effaces);
+  const plages: [number, number][] = [];
+  for (let k = 0; k < mots.length; k++) {
+    if (!e.has(k)) continue;
+    let fin = k;
+    while (fin + 1 < mots.length && e.has(fin + 1)) fin++;
+    const avant = k > 0 ? mots[k - 1] : null;
+    const apres = fin + 1 < mots.length ? mots[fin + 1] : null;
+    const a = Math.max(avant ? avant.fin : 0, mots[k].debut - 0.02);
+    const b = apres ? Math.min(apres.debut, mots[fin].fin + 0.35) : mots[fin].fin + 0.1;
+    if (b - a > 0.05) plages.push([round(a), round(b)]);
+    k = fin;
+  }
+  return plages;
+};
+
+/** Retire des passages de la timeline (montage par le texte) : les plans sont coupés, les morceaux supprimés,
+ *  et tout ce qui suit recule d'autant (mots, titres, bruitages, B-roll). La musique et la voix ne bougent pas. */
+export const couperPlages = (p: ProjetMontage, plages: [number, number][]): ProjetMontage => {
+  let q = p;
+  // de la fin vers le début : couper un passage ne déplace pas ceux d'avant
+  for (const [a, b] of [...plages].sort((x, y) => y[0] - x[0])) {
+    const l = b - a;
+    for (const t of [b, a]) {
+      const r = couperAuCurseur(q, t);
+      if (r) q = r.projet;
+    }
+    const places = placerClips(q.clips);
+    const garder = places.filter((c) => !(c.debut >= a - 0.12 && c.fin <= b + 0.12)).map((c) => c.index);
+    // un plan à cheval (coupe trop près d'un bord pour couper) : on le raccourcit
+    const clips = garder.map((i) => {
+      const c = q.clips[i];
+      const pl = places[i];
+      if (pl.debut < a && pl.fin > a && pl.fin <= b + 0.12) return { ...c, duree: round(Math.max(0.1, a - pl.debut)) };
+      if (pl.debut >= a - 0.12 && pl.debut < b && pl.fin > b) {
+        const pris = b - pl.debut;
+        return { ...c, duree: round(Math.max(0.1, c.duree - pris)), ...(c.type === "video" ? { entree: round((c.entree ?? 0) + pris * (c.vitesse ?? 1)) } : {}) };
+      }
+      return c;
+    });
+    const recule = (t: number) => (t >= b ? round(t - l) : t);
+    q = {
+      ...q,
+      clips,
+      sousTitres: q.sousTitres
+        ? { ...q.sousTitres, mots: q.sousTitres.mots.filter((m) => m.fin <= a + 0.01 || m.debut >= b - 0.01).map((m) => ({ ...m, debut: recule(m.debut), fin: recule(m.fin) })) }
+        : q.sousTitres,
+      titres: q.titres?.map((t) => ({ ...t, debut: recule(t.debut), fin: Math.max(recule(t.debut) + 0.2, recule(t.fin)) })),
+      bruitages: q.bruitages?.filter((x) => x.t < a || x.t >= b).map((x) => ({ ...x, t: recule(x.t) })),
+      incrustations: q.incrustations?.map((x) => ({ ...x, debut: recule(x.debut) })),
+    };
+  }
+  return q;
 };
 
 export const decalerMots = (p: ProjetMontage, dt: number): ProjetMontage =>

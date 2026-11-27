@@ -32,7 +32,8 @@ export const dureeProjet = (p: ProjetMontage) => {
   const finVoix = p.voix ? (p.voix.debut ?? 0) : 0;
   // un projet de motion design n'a aucun plan : ce sont les titres qui donnent la durée
   const finTitres = (p.titres ?? []).reduce((m, t) => Math.max(m, t.fin), 0);
-  return Math.max(finClips, finVoix, finTitres, 0.5);
+  const finIncrustations = (p.incrustations ?? []).reduce((m, x) => Math.max(m, x.debut + x.duree), 0);
+  return Math.max(finClips, finVoix, finTitres, finIncrustations, 0.5);
 };
 
 /** Ce que la piste doit montrer à l'instant t : un clip, ou deux pendant une transition. */

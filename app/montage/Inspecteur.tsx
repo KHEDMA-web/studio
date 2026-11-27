@@ -11,7 +11,7 @@ import { urlMedia } from "../../lib/url";
 import { FAMILLES } from "../../engine/fonts";
 import { TRANSITIONS } from "../../engine/montage/compositeur";
 import type { Modifier } from "./Timeline";
-import { FORMATS_VIDEO, ajouterClip, appliquerTexte, decalerMots, dupliquerClip, nouvelId, round, supprimerClip } from "./operations";
+import { FORMATS_VIDEO, ajouterClip, alignerTexte, couperPlages, decalerMots, dupliquerClip, nouvelId, plagesEffacees, round, supprimerClip } from "./operations";
 import { dureeMedia, useDuree } from "./medias";
 
 
@@ -156,6 +156,8 @@ function Reglages({ projet, selection, choisir, modifier, t, medias, sons, outil
         <ReglagesSousTitres projet={projet} modifier={modifier} outils={outils} occupe={occupe} alerteZones={alerteZones} />
       ) : selection.type === "voix" || selection.type === "musique" ? (
         <ReglagesAudio key={selection.type} projet={projet} type={selection.type} modifier={modifier} medias={medias} />
+      ) : selection.type === "incrustation" && projet.incrustations?.[selection.index] ? (
+        <ReglagesIncrustation projet={projet} i={selection.index} choisir={choisir} modifier={modifier} medias={medias} />
       ) : selection.type === "titre" && projet.titres?.[selection.index] ? (
         <ReglagesTitre projet={projet} i={selection.index} choisir={choisir} modifier={modifier} />
       ) : selection.type === "bruitage" && projet.bruitages?.[selection.index] ? (
@@ -391,6 +393,75 @@ function ReglagesTransition({ projet, i, modifier, titre = "Transition" }: { pro
   );
 }
 
+// ------------------------------------------------------------------ B-roll / image dans l'image
+
+const PRESENTATIONS = [
+  { id: "plein", nom: "Plein écran", quoi: "plan de coupe : cache le plan principal", cadre: { taille: 1, x: 0.5, y: 0.5, arrondi: 0 } },
+  { id: "coin-haut", nom: "Coin haut droit", quoi: "image dans l'image, sous la zone des pseudos", cadre: { taille: 0.36, x: 0.74, y: 0.24, arrondi: 0.06 } },
+  { id: "coin-bas", nom: "Coin bas gauche", quoi: "image dans l'image, au-dessus des sous-titres", cadre: { taille: 0.36, x: 0.26, y: 0.6, arrondi: 0.06 } },
+  { id: "centre", nom: "Au centre", quoi: "carte flottante au milieu", cadre: { taille: 0.62, x: 0.5, y: 0.45, arrondi: 0.05 } },
+  { id: "rond", nom: "Rond", quoi: "bulle ronde en coin (réaction, logo)", cadre: { taille: 0.3, x: 0.76, y: 0.22, arrondi: 0.5 } },
+] as const;
+
+function ReglagesIncrustation({ projet, i, choisir, modifier, medias }: { projet: ProjetMontage; i: number; choisir: (r: RefM | null) => void; modifier: Modifier; medias: Media[] }) {
+  const x = projet.incrustations![i];
+  const maj = (m: Partial<typeof x>, cle: string) => modifier((p) => ({ ...p, incrustations: (p.incrustations ?? []).map((y, k) => (k === i ? { ...y, ...m } : y)) }), `broll-${x.id}-${cle}`);
+  const majCadre = (m: Partial<NonNullable<typeof x.cadre>>, cle: string) => maj({ cadre: { ...(x.cadre ?? {}), ...m } }, cle);
+  const dureeSource = useDuree(x.type === "video" ? x.source : null) ?? 0;
+  const v = x.vitesse ?? 1;
+  const maxDuree = x.type === "video" && dureeSource ? Math.max(0.2, (dureeSource - (x.entree ?? 0)) / v) : 60;
+  const sources = medias.filter((m) => m.type === x.type && m.groupe !== "sfx");
+  const taille = x.cadre?.taille ?? 1;
+  return (
+    <>
+      <Section
+        titre="B-roll"
+        actions={
+          <>
+            <button className="petit" onClick={() => { const id = nouvelId("br", (projet.incrustations ?? []).map((y) => y.id)); modifier((p) => ({ ...p, incrustations: [...(p.incrustations ?? []), { ...x, id, debut: round(x.debut + x.duree) }] }), `broll-dup-${Date.now()}`); choisir({ type: "incrustation", index: (projet.incrustations ?? []).length }); }}>Dupliquer</button>
+            <button className="petit danger" onClick={() => { modifier((p) => ({ ...p, incrustations: (p.incrustations ?? []).filter((_, k) => k !== i) }), `broll-suppr-${Date.now()}`); choisir(null); }}>Supprimer</button>
+          </>
+        }
+      >
+        <Reglage nom="Fichier">
+          <select value={x.source} onChange={(e) => maj({ source: e.target.value }, `source-${Date.now()}`)}>
+            {!sources.some((m) => m.chemin === x.source) && <option value={x.source}>{x.source}</option>}
+            {sources.map((m) => <option key={m.chemin} value={m.chemin}>{m.chemin}</option>)}
+          </select>
+        </Reglage>
+        <div className="ligne" style={{ marginBottom: 6 }}>
+          {PRESENTATIONS.map((pr) => (
+            <button key={pr.id} className="petit" title={pr.quoi} onClick={() => maj({ cadre: { ...pr.cadre } }, `pres-${Date.now()}`)}>{pr.nom}</button>
+          ))}
+        </div>
+        <Curseur nom="Taille" valeur={taille} defaut={1} min={0.15} max={1} surChange={(t) => majCadre({ taille: round(t) }, "taille")} />
+        {taille < 0.99 && (
+          <>
+            <Curseur nom="Position ↔" valeur={x.cadre?.x} defaut={0.5} min={0} max={1} surChange={(t) => majCadre({ x: round(t) }, "x")} />
+            <Curseur nom="Position ↕" valeur={x.cadre?.y} defaut={0.5} min={0} max={1} surChange={(t) => majCadre({ y: round(t) }, "y")} />
+            <Curseur nom="Arrondi" valeur={x.cadre?.arrondi} defaut={0.06} min={0} max={0.5} surChange={(t) => majCadre({ arrondi: round(t) }, "arrondi")} />
+          </>
+        )}
+      </Section>
+      <Section titre="Quand">
+        <Curseur nom="Début" valeur={x.debut} defaut={x.debut} min={0} max={Math.max(x.debut + 5, dureeProjetSans(projet))} unite="s" surChange={(t) => maj({ debut: round(Math.max(0, t)) }, "debut")} />
+        <Curseur nom="Durée" valeur={x.duree} defaut={Math.min(4, maxDuree)} min={0.2} max={maxDuree} unite="s" surChange={(t) => maj({ duree: round(Math.min(maxDuree, Math.max(0.2, t))) }, "duree")} />
+        {x.type === "video" && (
+          <>
+            <Curseur nom="Début dans la vidéo" valeur={x.entree} defaut={0} min={0} max={Math.max(0.1, (dureeSource || 30) - 0.2)} unite="s" surChange={(t) => maj({ entree: round(Math.max(0, t)) }, "entree")} />
+            <Curseur nom="Vitesse" valeur={x.vitesse} defaut={1} min={0.25} max={4} pas={0.05} unite="×" surChange={(t) => maj({ vitesse: t }, "vitesse")} />
+            <Curseur nom="Son du B-roll" valeur={x.volume} defaut={0} min={0} max={1.5} surChange={(t) => maj({ volume: t }, "volume")} />
+          </>
+        )}
+        <Curseur nom="Fondu" valeur={x.fondu} defaut={0} min={0} max={1.5} unite="s" surChange={(t) => maj({ fondu: t }, "fondu")} />
+        <Curseur nom="Zoom au début" valeur={x.cadrage?.zoomDebut} defaut={1} min={1} max={2} surChange={(t) => maj({ cadrage: { ...(x.cadrage ?? {}), zoomDebut: t } }, "z0")} />
+        <Curseur nom="Zoom à la fin" valeur={x.cadrage?.zoomFin ?? x.cadrage?.zoomDebut} defaut={1} min={1} max={2} surChange={(t) => maj({ cadrage: { ...(x.cadrage ?? {}), zoomFin: t } }, "z1")} />
+        <p className="aide petite">Le B-roll reçoit l&apos;étalonnage du film. Il ne décale pas les plans : il se pose par-dessus.</p>
+      </Section>
+    </>
+  );
+}
+
 // ------------------------------------------------------------------ sous-titres
 
 function ReglagesMot({ projet, i, choisir, modifier }: { projet: ProjetMontage; i: number; choisir: (r: RefM | null) => void; modifier: Modifier }) {
@@ -428,7 +499,11 @@ function ReglagesMot({ projet, i, choisir, modifier }: { projet: ProjetMontage; 
 
 /** Toute la transcription en un texte : on corrige comme dans un document, puis « Appliquer ».
  *  Les mots gardent leur minutage ; un mot ajouté prend la place libre, un mot effacé disparaît. */
-function TexteSousTitres({ mots, modifier }: { mots: { texte: string; debut: number; fin: number }[]; modifier: Modifier }) {
+function TexteSousTitres({ mots, modifier, source }: { mots: { texte: string; debut: number; fin: number }[]; modifier: Modifier; source?: "voix" | "plans" }) {
+  // montage par le texte : quand les mots viennent du son des plans, effacer un mot coupe aussi la vidéo
+  const [couperVideo, setCouperVideo] = useState(true);
+  const [bilan, setBilan] = useState<string | null>(null);
+  const parLeTexte = source === "plans";
   // un retour à la ligne après chaque fin de phrase : le texte se lit comme un paragraphe
   const versTexte = (l: typeof mots) => l.map((m) => m.texte).join(" ").replace(/([.!?…]) /g, "$1\n");
   const origine = useMemo(() => versTexte(mots), [mots]);
@@ -451,7 +526,15 @@ function TexteSousTitres({ mots, modifier }: { mots: { texte: string; debut: num
             <button
               className="petit principal"
               onClick={() => {
-                modifier((p) => (p.sousTitres ? { ...p, sousTitres: { ...p.sousTitres, mots: appliquerTexte(p.sousTitres.mots, texte) } } : p), `texte-st-${Date.now()}`);
+                const r = alignerTexte(mots, texte);
+                const plages = parLeTexte && couperVideo ? plagesEffacees(mots, r.effaces) : [];
+                modifier((p) => {
+                  if (!p.sousTitres) return p;
+                  const q = { ...p, sousTitres: { ...p.sousTitres, mots: r.mots } };
+                  return plages.length ? couperPlages(q, plages) : q;
+                }, `texte-st-${Date.now()}`);
+                const s = plages.reduce((x, [a, b]) => x + b - a, 0);
+                setBilan(plages.length ? `${plages.length} passage${plages.length > 1 ? "s" : ""} coupé${plages.length > 1 ? "s" : ""} dans la vidéo (${s.toFixed(1).replace(".", ",")} s en moins). Ctrl+Z pour revenir.` : null);
               }}
             >
               Appliquer
@@ -463,7 +546,14 @@ function TexteSousTitres({ mots, modifier }: { mots: { texte: string; debut: num
       <label htmlFor={id} className="aide petite" style={{ display: "block", margin: "0 0 6px" }}>
         Corrige l&apos;orthographe, ajoute ou efface des mots, mets un *mot* entre étoiles pour l&apos;accent. Les minutages suivent.
       </label>
-      <textarea id={id} className="texte-sous-titres" rows={7} value={texte} onChange={(e) => setTexte(e.target.value)} spellCheck lang="fr" />
+      <textarea id={id} className="texte-sous-titres" rows={7} value={texte} onChange={(e) => { setTexte(e.target.value); setBilan(null); }} spellCheck lang="fr" />
+      {parLeTexte && (
+        <label className="aide petite" style={{ display: "flex", gap: 6, alignItems: "center", margin: "6px 0 0" }}>
+          <input type="checkbox" checked={couperVideo} onChange={(e) => setCouperVideo(e.target.checked)} />
+          Montage par le texte : un passage effacé est aussi coupé dans la vidéo (les « euh », les reprises, les phrases ratées)
+        </label>
+      )}
+      {bilan && <p className="aide petite" style={{ color: "var(--ok)" }}>{bilan}</p>}
     </Section>
   );
 }
@@ -490,7 +580,7 @@ function ReglagesSousTitres({ projet, modifier, outils, occupe, alerteZones }: {
           )}
         </div>
       </Section>
-      {st && st.mots.length > 0 && <TexteSousTitres mots={st.mots} modifier={modifier} />}
+      {st && st.mots.length > 0 && <TexteSousTitres mots={st.mots} modifier={modifier} source={st.source} />}
       {st && (
         <Section titre="Style" actions={<button className="petit danger" onClick={() => modifier((p) => ({ ...p, sousTitres: undefined }), `suppr-st-${Date.now()}`)}>Retirer</button>}>
           <Reglage nom="Style">
@@ -662,6 +752,15 @@ function Medias({ projet, selection, choisir, modifier, t, medias, rechargerMedi
     choisir({ type: "clip", index });
   };
 
+  /** B-roll : posé au curseur, par-dessus, 4 s au plus (on l'ajuste ensuite). */
+  const ajouterBroll = async (m: Media) => {
+    const dureeFichier = m.type === "video" ? (await dureeMedia(m.chemin, "video")) || 4 : 4;
+    const id = nouvelId("br", (projet.incrustations ?? []).map((x) => x.id));
+    const index = (projet.incrustations ?? []).length;
+    modifier((p) => ({ ...p, incrustations: [...(p.incrustations ?? []), { id, source: m.chemin, type: m.type as "video" | "image", debut: round(t), duree: round(Math.min(4, dureeFichier)), ...(m.type === "image" ? { cadrage: { zoomDebut: 1, zoomFin: 1.08 } } : {}) }] }), `broll-ajout-${Date.now()}`);
+    choisir({ type: "incrustation", index });
+  };
+
   const bruitageIci = (s: Son) => {
     const id = nouvelId("b", (projet.bruitages ?? []).map((b) => b.id));
     modifier((p) => ({ ...p, bruitages: [...(p.bruitages ?? []), { id, t: round(t), son: s.son, ...(s.fichier ? { fichier: s.fichier } : {}), volume: 0.8 }] }), `ajout-b-${Date.now()}`);
@@ -688,7 +787,10 @@ function Medias({ projet, selection, choisir, modifier, t, medias, rechargerMedi
       <div className="media-nom" title={`${m.chemin}${m.taille ? ` · ${poids(m.taille)}` : ""}`}>{m.chemin.split("/").pop()}</div>
       <div className="media-actions">
         {m.type !== "audio" ? (
-          <button className="petit" onClick={() => ajouter(m)} aria-label={`Ajouter ${m.chemin.split("/").pop()} au montage`}>+ Plan</button>
+          <>
+            <button className="petit" onClick={() => ajouter(m)} aria-label={`Ajouter ${m.chemin.split("/").pop()} au montage`} title="À la suite des plans">+ Plan</button>
+            <button className="petit" onClick={() => ajouterBroll(m)} aria-label={`Poser ${m.chemin.split("/").pop()} en B-roll au curseur`} title="Par-dessus, au curseur">+ B-roll</button>
+          </>
         ) : (
           <>
             <button className="petit" onClick={() => { modifier((p) => ({ ...p, voix: { ...(p.voix ?? { volume: 1 }), fichier: m.chemin, entree: undefined, duree: undefined } }), `voix-${Date.now()}`); choisir({ type: "voix" }); }}>Voix</button>

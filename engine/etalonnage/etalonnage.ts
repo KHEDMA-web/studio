@@ -92,7 +92,7 @@ export const useCube = (fichier: string | null) => {
 
 /** Transforme un réglage d'étalonnage en pile d'effets Remotion, à passer à `effects`
  *  sur <Video>, <Img>, <CanvasImage> ou <HtmlInCanvas>. */
-export const useEffetsEtalonnage = (et: Etalonnage | null | undefined): EffectsProp => {
+export const useEffetsEtalonnage = (et: Etalonnage | null | undefined, o: { finitions?: boolean } = {}): EffectsProp => {
   const frame = useCurrentFrame();
   const info = trouverLook(et?.look);
   const cube = useCube(info?.fichier ?? null);
@@ -116,6 +116,8 @@ export const useEffetsEtalonnage = (et: Etalonnage | null | undefined): EffectsP
   // 2. le look
   if (dose) effets.push(lut({ content: dose }));
   // 3. finitions : la valeur du projet remplace celle du look si elle est renseignée
+  // (pas sur une image dans l'image : une vignette ou du grain dans un petit cadre ferait faux)
+  if (o.finitions === false) return effets;
   const halo = et.halo ?? ex.halo ?? 0;
   if (halo > 0) effets.push(glow({ intensity: halo, threshold: ex.seuilHalo ?? 0.75, radius: 24, color: ex.couleurHalo }));
   const vig = et.vignette ?? ex.vignette ?? 0;

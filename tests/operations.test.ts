@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { placerClips, dureeProjet } from "../engine/montage/calcul";
 import type { ProjetMontage } from "../engine/schema";
-import { appliquerTexte, couperAuCurseur, motsDesPlans, remplacerParSegments, rognerAuCurseur, suivreVoix } from "../app/montage/operations";
+import { alignerTexte, appliquerTexte, couperAuCurseur, couperPlages, motsDesPlans, plagesEffacees, remplacerParSegments, rognerAuCurseur, suivreVoix } from "../app/montage/operations";
 
 // Les opérations de montage sont pures : un projet entre, un projet sort. On les vérifie sur un petit montage.
 
@@ -79,5 +79,33 @@ describe("sous-titres", () => {
     expect(r[1]).toMatchObject({ debut: 0.6, fin: 1 });
     expect(r[2].debut).toBeGreaterThanOrEqual(1);
     expect(r[2].fin).toBeLessThanOrEqual(2);
+  });
+});
+
+describe("montage par le texte", () => {
+  const mots = [
+    { texte: "Bonjour", debut: 0.5, fin: 0.9 },
+    { texte: "euh", debut: 1.2, fin: 1.5 },
+    { texte: "voilà", debut: 1.6, fin: 2 },
+    { texte: "le", debut: 4, fin: 4.2 },
+    { texte: "produit", debut: 4.2, fin: 4.8 },
+  ];
+
+  it("repère les mots effacés et le passage à couper (avec la pause qui suit)", () => {
+    const r = alignerTexte(mots, "Bonjour le produit");
+    expect(r.effaces).toEqual([1, 2]);
+    expect(plagesEffacees(mots, r.effaces)).toEqual([[1.18, 2.35]]);
+  });
+
+  it("coupe le passage dans le plan et recule tout ce qui suit", () => {
+    const p: ProjetMontage = { ...projet(), sousTitres: { style: "hormozi", source: "plans", mots }, titres: [{ id: "t1", debut: 5, fin: 6, texte: "x" }] };
+    const q = couperPlages(p, [[1.18, 2.35]]);
+    const duree = placerClips(q.clips).reduce((m, c) => Math.max(m, c.fin), 0);
+    expect(duree).toBeCloseTo(13 - 1.17, 2);
+    // le second morceau reprend au bon endroit du fichier : 2 s d'entrée + 2,35 s
+    expect(q.clips[1].entree).toBeCloseTo(4.35, 2);
+    expect(q.sousTitres!.mots.map((m) => m.texte)).toEqual(["Bonjour", "le", "produit"]);
+    expect(q.sousTitres!.mots[1].debut).toBeCloseTo(4 - 1.17, 2);
+    expect(q.titres![0].debut).toBeCloseTo(5 - 1.17, 2);
   });
 });

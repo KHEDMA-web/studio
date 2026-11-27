@@ -507,3 +507,12 @@ code { background: #0f0f12; border: 1px solid var(--bord); border-radius: 5px; p
 .espace-couleur { overflow-x: hidden; }
 .roues { min-width: 0; }
 .roue { flex: 0 1 104px; min-width: 0; }
+
+/* piste B-roll */
+.tl-broll { position: absolute; top: 2px; bottom: 2px; border-radius: 6px; overflow: hidden; background: #1d2a2f; border: 1px solid #2f6473; color: #a8e6f5; font-size: 11px; line-height: 20px; padding: 0 8px 0 4px; white-space: nowrap; cursor: grab; display: flex; align-items: center; gap: 6px; }
+.tl-broll.choisi { border-color: var(--accent); color: var(--accent); z-index: 2; }
+.tl-broll > span:not(.tl-broll-image) { overflow: hidden; text-overflow: ellipsis; position: relative; }
+.tl-broll-image { flex: none; width: 30px; height: 18px; border-radius: 3px; background: #000 center / cover no-repeat; }
+.tl-broll .tl-bord { top: 0; }
+.tl-broll:hover .tl-bord, .tl-broll.choisi .tl-bord { background: rgba(255,207,63,0.35); }
+.media-actions button { font-size: 11px; padding: 3px 2px; }

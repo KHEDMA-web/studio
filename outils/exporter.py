@@ -91,6 +91,14 @@ def option_public() -> list[str]:
     return [f"--public-dir={_PUBLIC}"] if _PUBLIC else []
 
 
+def option_gl() -> list[str]:
+    """Moteur graphique du rendu. Sous Windows, « angle » passe par la puce graphique : mesuré deux fois plus
+    rapide que le réglage par défaut (60 images en 23 s au lieu de 50 s sur un i5 + Intel UHD 620).
+    STUDIO_GL permet d'en imposer un autre (swiftshader, egl, vulkan…)."""
+    gl = os.environ.get("STUDIO_GL") or ("angle" if os.name == "nt" else "")
+    return [f"--gl={gl}"] if gl else []
+
+
 def navigateur() -> list[str]:
     exe = os.environ.get("STUDIO_CHROME")
     return [f"--browser-executable={exe}"] if exe else []
@@ -98,8 +106,7 @@ def navigateur() -> list[str]:
 
 def rendre(compo: str, props: Path | None, sortie: Path, concurrence: int | None):
     cmd = [*remotion(), "render", compo, str(sortie), "--timeout=90000", *option_public(), *navigateur()]
-    if os.environ.get("STUDIO_GL"):
-        cmd.append(f"--gl={os.environ['STUDIO_GL']}")
+    cmd += option_gl()
     if props:
         cmd.append(f"--props={props}")
     if concurrence:
@@ -134,8 +141,7 @@ def exporter_publication(chemin: Path, dossier: Path, video: bool | None):
             part = 1 / len(pub["diapos"])
             annoncer(i * part, "image", None)
             cmd = [*remotion(), "still", "publication", f"{base}.png", f"--props={props}", f"--frame={derniere}", "--log=error", *option_public(), *navigateur()]
-            if os.environ.get("STUDIO_GL"):
-                cmd.append(f"--gl={os.environ['STUDIO_GL']}")
+            cmd += option_gl()
             lancer_remotion(cmd)
             fichiers.append(str(base) + ".png")
             if video:

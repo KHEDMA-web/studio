@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { ProjetMontageSchema, type Mot } from "../../../engine/schema";
+import { ProjetMontageSchema, type Mot, type ProjetMontage } from "../../../engine/schema";
+import { listerMedias } from "../../../lib/medias";
 import { lancerOutil } from "../../../lib/outil";
 import { PROJETS, enregistrerProjet, idValide, version } from "../../../lib/projets";
 
@@ -16,8 +17,52 @@ const sourceValide = (s: unknown): s is string =>
   typeof s === "string" && s.length < 400 && !/^[\\/]/.test(s) && !s.split(/[\\/]/).includes("..") && /^[^\u0000-\u001f<>:"|?*\\]+$/u.test(s);
 const local = (req: Request) => ["localhost", "127.0.0.1", "[::1]"].includes((req.headers.get("host") ?? "").split(":")[0]);
 
+/** Les fichiers dont le projet a besoin et qui n'existent plus (renommés, déplacés, effacés),
+ *  avec, pour chacun, les fichiers du même nom trouvés ailleurs dans public/ (pour le retrouver d'un clic). */
+async function manquants(id: string) {
+  const p = JSON.parse(await fs.readFile(path.join(PROJETS, id, "projet.json"), "utf8")) as ProjetMontage;
+  const besoins = new Map<string, string[]>();
+  const noter = (chemin: string | undefined, ou: string) => {
+    if (!chemin) return;
+    besoins.set(chemin, [...(besoins.get(chemin) ?? []), ou]);
+  };
+  p.clips.forEach((c, i) => noter(c.source, `plan ${i + 1}`));
+  (p.incrustations ?? []).forEach((c, i) => noter(c.source, `B-roll ${i + 1}`));
+  noter(p.voix?.fichier, "voix");
+  noter(p.musique?.fichier, "musique");
+  (p.bruitages ?? []).forEach((b) => noter(b.fichier ?? `sfx/${b.son}.wav`, `bruitage ${b.son}`));
+  const absents: { chemin: string; ou: string[]; candidats: string[] }[] = [];
+  let tous: string[] | null = null;
+  for (const [chemin, ou] of besoins) {
+    try {
+      await fs.access(path.join(PUBLIC, chemin));
+      continue;
+    } catch {
+      /* introuvable */
+    }
+    tous ??= (await listerMedias()).map((m) => m.chemin);
+    const nom = chemin.split("/").pop()!.toLowerCase();
+    const tige = nom.replace(/\.[^.]+$/, "");
+    const candidats = tous.filter((c) => c.split("/").pop()!.toLowerCase() === nom);
+    // sinon, même nom sans l'extension (fichier reconverti : .mov → .mp4)
+    if (!candidats.length) candidats.push(...tous.filter((c) => c.split("/").pop()!.toLowerCase().replace(/\.[^.]+$/, "") === tige));
+    absents.push({ chemin, ou, candidats: candidats.slice(0, 5) });
+  }
+  return absents;
+}
+
 // GET : liste des projets de montage (ou un seul avec ?id=, sa version dans l'en-tête X-Version).
+// ?manquants=<id> : les fichiers dont le projet a besoin et qu'on ne trouve plus.
 export async function GET(req: Request) {
+  const m = new URL(req.url).searchParams.get("manquants");
+  if (m) {
+    if (!idValide(m)) return NextResponse.json({ erreur: "id invalide" }, { status: 400 });
+    try {
+      return NextResponse.json(await manquants(m));
+    } catch {
+      return NextResponse.json([]);
+    }
+  }
   const id = new URL(req.url).searchParams.get("id");
   if (id) {
     if (!idValide(id)) return NextResponse.json({ erreur: "id invalide" }, { status: 400 });

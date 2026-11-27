@@ -67,6 +67,14 @@ export default function PageMontage() {
   const [enLecture, setEnLecture] = useState(false);
   const [sauvegarde, setSauvegarde] = useState<Etat>(null);
   const [conflit, setConflit] = useState(false);
+  // fichiers dont le projet a besoin et qu'on ne trouve plus (renommés ou déplacés dans le dossier medias)
+  const [manquants, setManquants] = useState<{ chemin: string; ou: string[]; candidats: string[] }[]>([]);
+  const verifierFichiers = useCallback(async () => {
+    const p = courant.current;
+    if (!p) return;
+    const l = await fetch(`/api/montages?manquants=${p.id}`).then((r) => r.json()).catch(() => []);
+    setManquants(Array.isArray(l) ? l : []);
+  }, []);
   const [occupe, setOccupe] = useState<string | null>(null);
   const arretOutil = useRef<AbortController | null>(null);
   const [envois, setEnvois] = useState<{ nom: string; p: number }[]>([]);
@@ -142,8 +150,8 @@ export default function PageMontage() {
   }, []);
   useEffect(() => () => observateur.current?.disconnect(), []);
 
-  const HAUTEUR_TIMELINE = 268;
-  const CLE_HAUTEUR = "studio-hauteur-timeline-2";
+  const HAUTEUR_TIMELINE = 284;
+  const CLE_HAUTEUR = "studio-hauteur-timeline-3";
   const hauteurTl = useRef(HAUTEUR_TIMELINE);
   const [hauteurTimeline, setHauteurTimeline] = useState(HAUTEUR_TIMELINE);
   const hautGrille = useRef(0);
@@ -282,10 +290,13 @@ export default function PageMontage() {
 
   // on revient sur la fenêtre (après avoir rangé des fichiers dans le dossier medias) : la liste se met à jour
   useEffect(() => {
-    const focus = () => chargerMedias();
+    const focus = () => {
+      chargerMedias();
+      verifierFichiers();
+    };
     window.addEventListener("focus", focus);
     return () => window.removeEventListener("focus", focus);
-  }, [chargerMedias]);
+  }, [chargerMedias, verifierFichiers]);
 
   const lire = useCallback(async (id: string) => {
     const r = await fetch(`/api/montages?id=${encodeURIComponent(id)}`);
@@ -312,6 +323,7 @@ export default function PageMontage() {
     setConflit(false);
     setVersions(null);
     history.replaceState(null, "", `/montage?id=${id}`);
+    setTimeout(() => verifierFichiers(), 0);
   }, [lire, poser, vider]);
 
   useEffect(() => {
@@ -381,6 +393,19 @@ export default function PageMontage() {
     enregistrer(suiv);
     dernier.current = { cle: "", t: 0 };
   }, [enregistrer, poser]);
+
+  /** Remplace un fichier introuvable par un autre, partout dans le projet (plans, B-roll, voix, musique, bruitages). */
+  const relier = (ancien: string, nouveau: string) => {
+    modifier((p) => ({
+      ...p,
+      clips: p.clips.map((c) => (c.source === ancien ? { ...c, source: nouveau } : c)),
+      incrustations: p.incrustations?.map((c) => (c.source === ancien ? { ...c, source: nouveau } : c)),
+      voix: p.voix?.fichier === ancien ? { ...p.voix, fichier: nouveau } : p.voix,
+      musique: p.musique?.fichier === ancien ? { ...p.musique, fichier: nouveau } : p.musique,
+      bruitages: p.bruitages?.map((b) => ((b.fichier ?? `sfx/${b.son}.wav`) === ancien ? { ...b, fichier: nouveau } : b)),
+    }), `relier-${Date.now()}`);
+    setManquants((l) => l.filter((m) => m.chemin !== ancien));
+  };
 
   // ---------------------------------------------------------------- conflit et versions
 
@@ -484,6 +509,7 @@ export default function PageMontage() {
     else if (s.type === "mot") modifier((p) => (p.sousTitres ? { ...p, sousTitres: { ...p.sousTitres, mots: p.sousTitres.mots.filter((_, k) => k !== s.index) } } : p), `suppr-${Date.now()}`);
     else if (s.type === "transition") modifier((p) => ({ ...p, clips: p.clips.map((c, k) => (k === s.index ? { ...c, transition: undefined } : c)) }), `suppr-${Date.now()}`);
     else if (s.type === "titre") modifier((p) => ({ ...p, titres: (p.titres ?? []).filter((_, k) => k !== s.index) }), `suppr-${Date.now()}`);
+    else if (s.type === "incrustation") modifier((p) => ({ ...p, incrustations: (p.incrustations ?? []).filter((_, k) => k !== s.index) }), `suppr-${Date.now()}`);
     else return;
     setSelection(null);
   }, [selection, modifier]);
@@ -794,6 +820,24 @@ export default function PageMontage() {
           </nav>
         </details>
       </div>
+      {manquants.length > 0 && (
+        <div className="confirmer" role="alert">
+          {manquants.length === 1 ? "Un fichier est introuvable" : `${manquants.length} fichiers sont introuvables`} (renommé, déplacé ou effacé) : ces passages seront noirs ou muets à l&apos;export.
+          {manquants.map((m) => (
+            <div key={m.chemin} className="ligne manquant" style={{ marginTop: 6, marginBottom: 0 }}>
+              <code>{m.chemin}</code>
+              <span className="aide petite" style={{ margin: 0 }}>({m.ou.join(", ")})</span>
+              {m.candidats.slice(0, 3).map((c) => (
+                <button key={c} className="petit principal" onClick={() => relier(m.chemin, c)} title="Utiliser ce fichier à la place partout dans le projet">Utiliser {c}</button>
+              ))}
+              <select value="" aria-label={`Remplacer ${m.chemin}`} onChange={(e) => e.target.value && relier(m.chemin, e.target.value)}>
+                <option value="">{m.candidats.length ? "Ou choisir un autre fichier…" : "Choisir le fichier à utiliser…"}</option>
+                {medias.filter((x) => x.groupe !== "sfx" && x.type === TYPE_FICHIER(m.chemin)).map((x) => <option key={x.chemin} value={x.chemin}>{x.chemin}</option>)}
+              </select>
+            </div>
+          ))}
+        </div>
+      )}
       {conflit && (
         <div className="confirmer" role="alert">
           Ce projet a été modifié ailleurs (un autre onglet, ou le chat) pendant que tu travaillais. Tes dernières modifications ne sont pas enregistrées.
