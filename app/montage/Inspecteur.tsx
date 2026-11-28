@@ -2,7 +2,7 @@
 import { cloneElement, useEffect, useId, useMemo, useState, type ReactElement, type ReactNode } from "react";
 import LOOKS from "../../engine/etalonnage/looks.json";
 import { STYLES_SOUS_TITRES } from "../../engine/sous-titres/styles";
-import { cadrageA, placerClips } from "../../engine/montage/calcul";
+import { COURBES, cadrageA, placerClips, type NomCourbe } from "../../engine/montage/calcul";
 import type { Clip, Etalonnage, PisteAudio, ProjetMontage, ReglagesCouleur, SousTitres, TitreMontage } from "../../engine/schema";
 import { NOMS_TRANSITIONS, etiquetteM, type RefM } from "../../lib/elements-montage";
 import { poids } from "../../lib/client";
@@ -379,6 +379,7 @@ function ReglagesClip({ projet, i, choisir, modifier, t, medias, outils, occupe,
                   <Curseur nom="Zoom" valeur={k.zoom} defaut={1} min={1} max={3} surChange={(v) => majCle({ zoom: round(v) }, "zoom")} />
                   <Curseur nom="Décalage ↔" valeur={k.x} defaut={0} min={-1} max={1} surChange={(v) => majCle({ x: round(v) }, "x")} />
                   <Curseur nom="Décalage ↕" valeur={k.y} defaut={0} min={-1} max={1} surChange={(v) => majCle({ y: round(v) }, "y")} />
+                  {n < c.cles!.length - 1 && <ChoixCourbe valeur={k.courbe} surChange={(v) => majCle({ courbe: v === "douce" ? undefined : v }, `courbe-${Date.now()}`)} legende="Vers la suivante" />}
                 </div>
               );
             })}
@@ -388,6 +389,9 @@ function ReglagesClip({ projet, i, choisir, modifier, t, medias, outils, occupe,
           <>
             <Curseur nom="Zoom au début" valeur={c.cadrage?.zoomDebut} defaut={1} min={1} max={2} surChange={(v) => majCadrage({ zoomDebut: v }, "zoomDebut")} />
             <Curseur nom="Zoom à la fin" valeur={c.cadrage?.zoomFin ?? c.cadrage?.zoomDebut} defaut={1} min={1} max={2} surChange={(v) => majCadrage({ zoomFin: v }, "zoomFin")} />
+            {(c.cadrage?.zoomFin ?? c.cadrage?.zoomDebut ?? 1) !== (c.cadrage?.zoomDebut ?? 1) && (
+              <ChoixCourbe valeur={c.cadrage?.courbe} surChange={(v) => majCadrage({ courbe: v === "douce" ? undefined : v }, `courbe-${Date.now()}`)} legende="Mouvement" />
+            )}
             <Curseur nom="Décalage ↔" valeur={c.cadrage?.x} defaut={0} min={-1} max={1} surChange={(v) => majCadrage({ x: v }, "x")} />
             <Curseur nom="Décalage ↕" valeur={c.cadrage?.y} defaut={0} min={-1} max={1} surChange={(v) => majCadrage({ y: v }, "y")} />
             <p className="aide petite">Pour un mouvement plus libre (zoom qui avance puis recule, recadrage au milieu du plan) : « ◆ Image clé au curseur ».</p>
@@ -475,6 +479,28 @@ function ReglagesTransition({ projet, i, modifier, titre = "Transition" }: { pro
         </>
       )}
     </Section>
+  );
+}
+
+/** Choix de la courbe de vitesse d'un mouvement : chaque bouton dessine sa courbe. */
+function ChoixCourbe({ valeur, surChange, legende }: { valeur: NomCourbe | undefined; surChange: (v: NomCourbe) => void; legende: string }) {
+  const actuelle = valeur ?? "douce";
+  return (
+    <div className="choix-courbe" role="radiogroup" aria-label={`Courbe de vitesse : ${legende}`}>
+      <span className="petit-titre">{legende}</span>
+      {(Object.keys(COURBES) as NomCourbe[]).map((id) => {
+        const k = COURBES[id];
+        const pts = Array.from({ length: 25 }, (_, j) => {
+          const u = j / 24;
+          return `${(2 + u * 28).toFixed(1)},${(20 - k.f(u) * 18).toFixed(1)}`;
+        }).join(" ");
+        return (
+          <button key={id} role="radio" aria-checked={actuelle === id} className={actuelle === id ? "actif" : ""} title={`${k.nom} : ${k.aide}`} aria-label={k.nom} onClick={() => surChange(id)}>
+            <svg viewBox="0 0 32 22" width="32" height="22" aria-hidden="true"><polyline points={id === "palier" ? "2,20 29,20 30,2" : pts} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

@@ -60,7 +60,7 @@ export const cadrageA = (clip: Clip, tLocal: number): { zoom: number; x: number;
   if (!cles) {
     const z0 = c.zoomDebut ?? 1;
     const z1 = c.zoomFin ?? z0;
-    return { zoom: z0 + (z1 - z0) * adoucir(tLocal / Math.max(0.001, clip.duree)), x: c.x ?? 0, y: c.y ?? 0 };
+    return { zoom: z0 + (z1 - z0) * courbe(c.courbe, tLocal / Math.max(0.001, clip.duree)), x: c.x ?? 0, y: c.y ?? 0 };
   }
   const val = (k: (typeof cles)[number]) => ({ zoom: k.zoom ?? 1, x: k.x ?? 0, y: k.y ?? 0 });
   if (tLocal <= cles[0].t) return val(cles[0]);
@@ -70,7 +70,7 @@ export const cadrageA = (clip: Clip, tLocal: number): { zoom: number; x: number;
   while (i < cles.length - 2 && tLocal > cles[i + 1].t) i++;
   const a = val(cles[i]);
   const b = val(cles[i + 1]);
-  const u = adoucir((tLocal - cles[i].t) / Math.max(0.001, cles[i + 1].t - cles[i].t));
+  const u = courbe(cles[i].courbe, (tLocal - cles[i].t) / Math.max(0.001, cles[i + 1].t - cles[i].t));
   return { zoom: a.zoom + (b.zoom - a.zoom) * u, x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u };
 };
 
@@ -90,6 +90,18 @@ export const fichierLecture = (source: string, proxies: Record<string, string> |
   !rendu && proxies?.[source] ? proxies[source] : source;
 
 /** Courbe douce pour les mouvements de cadrage. */
+/** Les courbes de vitesse d'une image clé à la suivante (u de 0 à 1 → avancée de 0 à 1). */
+export const COURBES = {
+  douce: { nom: "Douce", aide: "démarre et arrive en douceur", f: (u: number) => u * u * (3 - 2 * u) },
+  lineaire: { nom: "Linéaire", aide: "vitesse constante (mécanique)", f: (u: number) => u },
+  depart: { nom: "Départ doux", aide: "démarre lentement puis accélère", f: (u: number) => u * u * u },
+  arrivee: { nom: "Arrivée douce", aide: "part vite et se pose en douceur", f: (u: number) => 1 - Math.pow(1 - u, 3) },
+  forte: { nom: "Forte", aide: "très lent aux bords, rapide au milieu (effet « cinéma »)", f: (u: number) => (u < 0.5 ? 16 * u ** 5 : 1 - Math.pow(-2 * u + 2, 5) / 2) },
+  palier: { nom: "Palier", aide: "ne bouge pas, puis saute à l'image clé suivante", f: (u: number) => (u >= 1 ? 1 : 0) },
+} as const;
+export type NomCourbe = keyof typeof COURBES;
+export const courbe = (nom: NomCourbe | undefined, x: number) => COURBES[nom ?? "douce"].f(Math.min(1, Math.max(0, x)));
+
 export const adoucir = (x: number) => {
   const t = Math.min(1, Math.max(0, x));
   return t * t * (3 - 2 * t);

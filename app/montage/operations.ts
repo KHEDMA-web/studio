@@ -33,6 +33,102 @@ export const projetVierge = (nom: string, mode: ProjetMontage["mode"] = "montage
 
 const majClips = (p: ProjetMontage, clips: Clip[]): ProjetMontage => ({ ...p, clips });
 
+// ------------------------------------------------------------------ outils de raccord (roll, slip, slide, vitesse)
+
+/** Durée du fichier source d'un plan, si on la connaît (sinon : pas de limite côté fichier). */
+export type Durees = (source: string) => number | undefined;
+const finSource = (c: Clip, d?: Durees) => (c.type === "video" ? (d?.(c.source) ?? Infinity) : Infinity);
+const decalerCles = (cles: Clip["cles"], dt: number, max: number) =>
+  cles?.map((k) => ({ ...k, t: round(Math.min(max, Math.max(0, k.t + dt))) }));
+const borner = (v: number, lo: number, hi: number) => (lo > hi ? 0 : Math.min(hi, Math.max(lo, v)));
+
+/** Roll : déplace la coupe entre le plan i et le suivant. Le premier s'allonge, le second raccourcit d'autant :
+ *  la durée du film ne change pas. */
+export const roller = (p: ProjetMontage, i: number, dt: number, durees?: Durees): ProjetMontage => {
+  const a = p.clips[i];
+  const b = p.clips[i + 1];
+  if (!a || !b) return p;
+  const va = a.vitesse ?? 1;
+  const vb = b.vitesse ?? 1;
+  let lo = 0.2 - a.duree;
+  let hi = b.duree - 0.2;
+  if (a.type === "video") hi = Math.min(hi, (finSource(a, durees) - (a.entree ?? 0)) / va - a.duree);
+  if (b.type === "video") lo = Math.max(lo, -(b.entree ?? 0) / vb);
+  const d = round(borner(dt, lo, hi));
+  if (!d) return p;
+  const clips = [...p.clips];
+  clips[i] = { ...a, duree: round(a.duree + d) };
+  clips[i + 1] = {
+    ...b,
+    duree: round(b.duree - d),
+    ...(b.type === "video" ? { entree: round((b.entree ?? 0) + d * vb), ...(b.cles ? { cles: decalerCles(b.cles, -d, b.duree - d) } : {}) } : {}),
+  };
+  return majClips(p, clips);
+};
+
+/** Slip : fait défiler le contenu du plan dans sa fenêtre (autre passage du rush), sans rien déplacer.
+ *  ds en secondes de source (positif = plus loin dans le rush). */
+export const glisserContenu = (p: ProjetMontage, i: number, ds: number, durees?: Durees): ProjetMontage => {
+  const c = p.clips[i];
+  if (!c || c.type !== "video") return p;
+  const max = Math.max(0, finSource(c, durees) - c.duree * (c.vitesse ?? 1));
+  const entree = round(Math.min(max, Math.max(0, (c.entree ?? 0) + ds)));
+  if (entree === (c.entree ?? 0)) return p;
+  return majClips(p, p.clips.map((x, k) => (k === i ? { ...x, entree } : x)));
+};
+
+/** Slide : déplace le plan i entre ses voisins. Le précédent s'allonge, le suivant raccourcit (ou l'inverse) ;
+ *  le plan garde son contenu et la durée du film ne change pas. */
+export const glisserPlan = (p: ProjetMontage, i: number, dt: number, durees?: Durees): ProjetMontage => {
+  const a = p.clips[i - 1];
+  const b = p.clips[i + 1];
+  if (!a || !b || !p.clips[i]) return p;
+  const va = a.vitesse ?? 1;
+  const vb = b.vitesse ?? 1;
+  let lo = 0.2 - a.duree;
+  let hi = b.duree - 0.2;
+  if (a.type === "video") hi = Math.min(hi, (finSource(a, durees) - (a.entree ?? 0)) / va - a.duree);
+  if (b.type === "video") lo = Math.max(lo, -(b.entree ?? 0) / vb);
+  const d = round(borner(dt, lo, hi));
+  if (!d) return p;
+  const clips = [...p.clips];
+  clips[i - 1] = { ...a, duree: round(a.duree + d) };
+  clips[i + 1] = {
+    ...b,
+    duree: round(b.duree - d),
+    ...(b.type === "video" ? { entree: round((b.entree ?? 0) + d * vb), ...(b.cles ? { cles: decalerCles(b.cles, -d, b.duree - d) } : {}) } : {}),
+  };
+  return majClips(p, clips);
+};
+
+/** Étirer : le plan garde le même passage du rush mais dure plus ou moins longtemps (la vitesse s'adapte). */
+export const etirerPlan = (p: ProjetMontage, i: number, nouvelleDuree: number): ProjetMontage => {
+  const c = p.clips[i];
+  if (!c) return p;
+  if (c.type !== "video") return majClips(p, p.clips.map((x, k) => (k === i ? { ...x, duree: round(Math.max(0.2, nouvelleDuree)) } : x)));
+  const contenu = c.duree * (c.vitesse ?? 1);
+  const vitesse = round(Math.min(16, Math.max(0.1, contenu / Math.max(0.05, nouvelleDuree))));
+  const duree = round(contenu / vitesse);
+  const f = duree / c.duree;
+  return majClips(p, p.clips.map((x, k) => (k === i ? { ...x, vitesse, duree, ...(x.cles ? { cles: x.cles.map((q) => ({ ...q, t: round(q.t * f) })) } : {}) } : x)));
+};
+
+/** Écraser (montage trois points) : le passage remplace ce qui se trouve au curseur sur sa durée.
+ *  Rien ne se décale après lui, contrairement à l'insertion. */
+export const ecraserAuCurseur = (p: ProjetMontage, t: number, clip: Clip): { projet: ProjetMontage; index: number } => {
+  const fin = t + clip.duree;
+  let q = p;
+  const c1 = couperAuCurseur(q, fin);
+  if (c1) q = c1.projet;
+  const c2 = couperAuCurseur(q, t);
+  if (c2) q = c2.projet;
+  const places = placerClips(q.clips);
+  const avant = places.filter((c) => c.debut < t - 0.05);
+  const apres = places.filter((c) => c.debut >= t - 0.05 && c.fin > fin + 0.05);
+  const clips = [...avant.map((c) => q.clips[c.index]), clip, ...apres.map((c) => q.clips[c.index])];
+  return { projet: majClips(q, clips), index: avant.length };
+};
+
 /** Coupe le clip sous le curseur en deux. La transition du clip passe au second morceau. */
 export const couperAuCurseur = (p: ProjetMontage, t: number): { projet: ProjetMontage; index: number } | null => {
   const places = placerClips(p.clips);

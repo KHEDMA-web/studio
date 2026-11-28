@@ -3,8 +3,24 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { dureeProjet, placerClips, type ClipPlace } from "../../engine/montage/calcul";
 import type { PisteAudio, ProjetMontage } from "../../engine/schema";
 import { memeRef, temps, type RefM } from "../../lib/elements-montage";
-import { deplacerClip, round } from "./operations";
-import { useDuree, useOnde, useVignettes } from "./medias";
+import { deplacerClip, etirerPlan, glisserContenu, glisserPlan, roller, round } from "./operations";
+import { dureeMedia, useDuree, useOnde, useVignettes } from "./medias";
+
+// Les outils de la timeline, comme dans un logiciel de montage pro (mêmes touches que Premiere).
+export type Outil = "selection" | "lame" | "roll" | "slip" | "slide" | "vitesse";
+const OUTILS: { id: Outil; icone: string; nom: string; touche: string; aide: string }[] = [
+  { id: "selection", icone: "↖", nom: "Sélection", touche: "V", aide: "Choisir, déplacer un plan, tirer ses bords pour le raccourcir" },
+  { id: "lame", icone: "✂", nom: "Lame", touche: "C", aide: "Chaque clic dans un plan le coupe à cet endroit" },
+  { id: "roll", icone: "⇹", nom: "Raccord", touche: "N", aide: "Tirer un bord déplace la coupe entre deux plans : l'un s'allonge, l'autre raccourcit, le film garde sa durée" },
+  { id: "slip", icone: "⇔", nom: "Contenu", touche: "Y", aide: "Glisser dans un plan change le passage du rush montré, sans bouger le plan" },
+  { id: "slide", icone: "⇄", nom: "Glissement", touche: "U", aide: "Glisser un plan le déplace entre ses voisins, qui s'ajustent" },
+  { id: "vitesse", icone: "⏱", nom: "Vitesse", touche: "R", aide: "Tirer un bord accélère ou ralentit le plan : il garde le même passage du rush" },
+];
+// durées des rushs, connues au fil des gestes (pour ne jamais dépasser la fin d'un fichier)
+const dureesConnues = new Map<string, number>();
+const connaitre = (sources: (string | undefined)[]) =>
+  sources.forEach((s) => s && !dureesConnues.has(s) && dureeMedia(s).then((d) => d > 0 && dureesConnues.set(s, d)));
+const durees = (s: string) => dureesConnues.get(s);
 
 // Timeline : règle, clips (avec transitions), titres animés, mots des sous-titres, voix, musique, bruitages.
 // Glisser un clip le déplace, ses bords le raccourcissent ; glisser la voix, la musique ou un bruitage le décale.
@@ -81,7 +97,8 @@ export function Timeline({ projet, frame, enLecture, selection, choisir: choisir
     p ? (p.debut ?? 0) + (p.duree ?? Math.max(0, (o?.duree ?? 0) - (p.entree ?? 0))) : 0;
   const duree = Math.max(dureeFilm, finPiste(projet.voix, ondeVoix), finPiste(projet.musique, ondeMusique), 1);
   const [pps, setPps] = useState(90); // pixels par seconde
-  const [decoupe, setDecoupe] = useState(false); // outil Découper armé
+  const [outil, setOutil] = useState<Outil>("selection");
+  const decoupe = outil === "lame";
   const [aimant, setAimant] = useState(true); // colle aux bords des plans, au curseur et au début
   const defile = useRef<HTMLDivElement>(null);
   const t = frame / fps;
@@ -149,9 +166,12 @@ export function Timeline({ projet, frame, enLecture, selection, choisir: choisir
         zoomer(1 / 1.3);
       } else if (e.key.toLowerCase() === "c") {
         e.preventDefault();
-        setDecoupe((d) => !d);
+        setOutil((o) => (o === "lame" ? "selection" : "lame"));
+      } else if (!e.shiftKey && !e.altKey && OUTILS.some((o) => o.touche.toLowerCase() === e.key.toLowerCase())) {
+        e.preventDefault();
+        setOutil(OUTILS.find((o) => o.touche.toLowerCase() === e.key.toLowerCase())!.id);
       } else if (e.key === "Escape") {
-        setDecoupe(false);
+        setOutil("selection");
       }
     };
     window.addEventListener("keydown", touche);
@@ -246,14 +266,21 @@ export function Timeline({ projet, frame, enLecture, selection, choisir: choisir
         <button className="principal bouton-lecture" onClick={basculerLecture} title={enLecture ? "Pause (Espace)" : "Lecture (Espace)"} aria-label={enLecture ? "Pause" : "Lecture"}>{enLecture ? "❚❚" : "▶"}<span className="libelle">{enLecture ? " Pause" : " Lecture"}</span></button>
         <span className="tl-temps">{temps(t)}.{String(Math.floor((t % 1) * 100)).padStart(2, "0")} / {temps(dureeFilm)}.{String(Math.floor((dureeFilm % 1) * 100)).padStart(2, "0")}</span>
         <button onClick={() => couper()} title="Couper le plan sous le curseur (S)" aria-label="Couper au curseur">⌇<span className="libelle"> Couper</span></button>
-        <button
-          className={decoupe ? "actif" : ""}
-          onClick={() => setDecoupe((d) => !d)}
-          title="Outil Découper (C) : ensuite, chaque clic dans un plan le coupe à cet endroit"
-          aria-pressed={decoupe}
-        >
-          ✂<span className="libelle"> Découper</span>
-        </button>
+        <div className="tl-outils" role="radiogroup" aria-label="Outil de la timeline">
+          {OUTILS.map((o) => (
+            <button
+              key={o.id}
+              role="radio"
+              aria-checked={outil === o.id}
+              className={outil === o.id ? "actif" : ""}
+              onClick={() => setOutil(o.id)}
+              title={`${o.nom} (${o.touche}) : ${o.aide}`}
+              aria-label={o.nom}
+            >
+              {o.icone}
+            </button>
+          ))}
+        </div>
         <button
           className={aimant ? "actif" : ""}
           onClick={() => setAimant((a) => !a)}
@@ -269,7 +296,8 @@ export function Timeline({ projet, frame, enLecture, selection, choisir: choisir
           <ul>
             <li><kbd>Espace</kbd> lecture / pause · <kbd>K</kbd> pause · <kbd>L</kbd> lecture · <kbd>J</kbd> recule d&apos;une seconde</li>
             <li><kbd>←</kbd> <kbd>→</kbd> image par image (<kbd>Maj</kbd> : une seconde) · <kbd>Début</kbd> <kbd>Fin</kbd></li>
-            <li><kbd>S</kbd> couper au curseur · <kbd>C</kbd> outil découper</li>
+            <li><kbd>S</kbd> couper au curseur · outils : <kbd>V</kbd> sélection, <kbd>C</kbd> lame, <kbd>N</kbd> raccord (roll), <kbd>Y</kbd> contenu (slip), <kbd>U</kbd> glissement (slide), <kbd>R</kbd> vitesse</li>
+            <li>Visionneuse : <kbd>,</kbd> insérer au curseur · <kbd>.</kbd> écraser au curseur (rien ne se décale)</li>
             <li><kbd>Q</kbd> retire le début du plan jusqu&apos;au curseur · <kbd>W</kbd> retire la fin</li>
             <li><kbd>T</kbd> titre au curseur · <kbd>Suppr</kbd> supprimer l&apos;élément choisi</li>
             <li><kbd>Ctrl+Z</kbd> annuler · <kbd>Ctrl+Maj+Z</kbd> ou <kbd>Ctrl+Y</kbd> rétablir</li>
@@ -315,7 +343,7 @@ export function Timeline({ projet, frame, enLecture, selection, choisir: choisir
           <div style={{ height: H.bruitages }}>Bruitages</div>
         </div>
         <div className="tl-defile" ref={defile}>
-          <div className={`tl-contenu${decoupe ? " decoupe" : ""}`} style={{ width: largeur }} onPointerDownCapture={clicDecoupe}>
+          <div className={`tl-contenu outil-${outil}${decoupe ? " decoupe" : ""}`} style={{ width: largeur }} onPointerDownCapture={clicDecoupe}>
             {/* règle */}
             <div className="tl-regle" style={{ height: H.regle }} onPointerDown={glisserCurseur}>
               {graduations.map((s) => (
@@ -328,7 +356,7 @@ export function Timeline({ projet, frame, enLecture, selection, choisir: choisir
             {/* vidéo */}
             <div className="tl-piste" style={{ height: H.video }} onPointerDown={fond}>
               {places.map((c) => (
-                <BlocClip key={c.id} c={c} projet={projet} places={places} pps={pps} choisi={sel({ type: "clip", index: c.index })} choisir={choisir} modifier={modifier} />
+                <BlocClip key={c.id} c={c} projet={projet} places={places} pps={pps} choisi={sel({ type: "clip", index: c.index })} choisir={choisir} modifier={modifier} outil={outil} />
               ))}
               {places.slice(0, -1).map((c, i) => {
                 const suivant = places[i + 1];
@@ -504,7 +532,8 @@ export function Timeline({ projet, frame, enLecture, selection, choisir: choisir
   );
 }
 
-function BlocClip({ c, projet, places, pps, choisi, choisir, modifier }: {
+function BlocClip({ c, projet, places, pps, choisi, choisir, modifier, outil }: {
+  outil: Outil;
   c: ClipPlace;
   projet: ProjetMontage;
   places: ClipPlace[];
@@ -514,6 +543,7 @@ function BlocClip({ c, projet, places, pps, choisi, choisir, modifier }: {
   modifier: Modifier;
 }) {
   const [dx, setDx] = useState<number | null>(null);
+  const [info, setInfo] = useState<string | null>(null); // ce que fait le geste en cours (« +0,40 s », « ×1,50 »…)
   const dureeSource = useDuree(c.type === "video" ? c.source : null);
   const largeur = (c.fin - c.debut) * pps;
   const hauteurVignette = H.video - 20;
@@ -549,7 +579,36 @@ function BlocClip({ c, projet, places, pps, choisi, choisir, modifier }: {
   const majClip = (fn: (x: ProjetMontage["clips"][number]) => ProjetMontage["clips"][number], cle: string) =>
     modifier((p) => ({ ...p, clips: p.clips.map((x, k) => (k === i ? fn(x) : x)) }), cle);
 
+  const sec = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(2).replace(".", ",")} s`;
+  /** Un geste d'outil : toutes les étapes partent du projet d'avant le geste (une seule étape d'annulation). */
+  const geste = (e: PE, nom: string, applique: (p0: ProjetMontage, dt: number) => ProjetMontage, texte: (dt: number, p: ProjetMontage) => string) => {
+    choisir({ type: "clip", index: i });
+    connaitre([projet.clips[i - 1]?.source, projet.clips[i]?.source, projet.clips[i + 1]?.source]);
+    const p0 = projet;
+    const cle = `${nom}-${c.id}-${Date.now()}`;
+    suivre(
+      e,
+      (dxp) => {
+        const dt = dxp / pps;
+        const n = applique(p0, dt);
+        setInfo(texte(dt, n));
+        modifier(() => n, cle);
+      },
+      () => setInfo(null),
+    );
+  };
+
   const bord = (cote: "gauche" | "droite") => (e: PE) => {
+    if (outil === "roll") {
+      // la coupe de gauche est celle avec le plan précédent
+      const k = cote === "droite" ? i : i - 1;
+      if (k < 0 || k >= projet.clips.length - 1) return;
+      return geste(e, "roll", (p0, dt) => roller(p0, k, dt, durees), (_dt, n) => `Raccord ${sec(n.clips[k].duree - projet.clips[k].duree)}`);
+    }
+    if (outil === "vitesse") {
+      const d0 = projet.clips[i].duree;
+      return geste(e, "etirer", (p0, dt) => etirerPlan(p0, i, Math.max(0.2, d0 + (cote === "droite" ? dt : -dt))), (_dt, n) => `Vitesse ×${(n.clips[i].vitesse ?? 1).toFixed(2).replace(".", ",")} · ${n.clips[i].duree.toFixed(2).replace(".", ",")} s`);
+    }
     choisir({ type: "clip", index: i });
     const clip0 = projet.clips[i];
     const v = clip0.vitesse ?? 1;
@@ -572,6 +631,14 @@ function BlocClip({ c, projet, places, pps, choisi, choisir, modifier }: {
   };
 
   const corps = (e: PE) => {
+    if (outil === "slip" && c.type === "video") {
+      // le contenu suit la main : glisser vers la droite montre un passage plus tôt dans le rush
+      const v = c.vitesse ?? 1;
+      return geste(e, "slip", (p0, dt) => glisserContenu(p0, i, -dt * v, durees), (_dt, n) => `Passage du rush à ${(n.clips[i].entree ?? 0).toFixed(2).replace(".", ",")} s`);
+    }
+    if (outil === "slide" && i > 0 && i < projet.clips.length - 1) {
+      return geste(e, "slide", (p0, dt) => glisserPlan(p0, i, dt, durees), (_dt, n) => `Glissement ${sec(n.clips[i - 1].duree - projet.clips[i - 1].duree)}`);
+    }
     choisir({ type: "clip", index: i });
     suivre(
       e,
@@ -610,8 +677,9 @@ function BlocClip({ c, projet, places, pps, choisi, choisir, modifier }: {
         <span key={n} className="tl-cle" style={{ left: k.t * pps }} title={`Image clé à ${k.t.toFixed(2)} s : zoom ${(k.zoom ?? 1).toFixed(2)}`} aria-hidden="true" />
       ))}
       <div className="tl-clip-nom">
-        {i + 1} · {c.source.split("/").pop()} <em>{c.duree.toFixed(1).replace(".", ",")} s</em>
+        {i + 1} · {c.source.split("/").pop()} <em>{c.duree.toFixed(1).replace(".", ",")} s{(c.vitesse ?? 1) !== 1 ? ` · ×${(c.vitesse ?? 1).toFixed(2).replace(".", ",").replace(/,?0+$/, "")}` : ""}</em>
       </div>
+      {info && <span className="tl-info" role="status">{info}</span>}
       <div className="tl-bord gauche" onPointerDown={bord("gauche")} />
       <div className="tl-bord droite" onPointerDown={bord("droite")} />
     </div>

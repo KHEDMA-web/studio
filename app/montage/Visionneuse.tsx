@@ -10,7 +10,7 @@ import type { Media } from "./Inspecteur";
 // Lecteur vidéo du navigateur : instantané, même sur un long rush, sans passer par le moteur de rendu.
 
 export type ChoixVisionneuse = { entree: number; sortie: number };
-export type ActionVisionneuse = "fin" | "curseur" | "broll" | "voix" | "musique" | "plan";
+export type ActionVisionneuse = "fin" | "curseur" | "ecraser" | "broll" | "voix" | "musique" | "plan";
 
 const FPS = 30;
 const tc = (s: number) => `${temps(s)}.${String(Math.floor((s % 1) * FPS)).padStart(2, "0")}`;
@@ -121,6 +121,8 @@ export function Visionneuse({ media, initial, planEnCours, fermer, agir }: {
       else if (k === "w" && sortie !== null) aller(sortie);
       else if (e.key === "Enter") agir(planEnCours !== undefined ? "plan" : e.shiftKey ? "curseur" : "fin", choix());
       else if (k === "b") agir("broll", choix());
+      else if (e.key === ",") agir("curseur", choix());
+      else if (e.key === ".") agir("ecraser", choix());
       else gere = false;
       if (gere) {
         e.preventDefault();
@@ -198,7 +200,8 @@ export function Visionneuse({ media, initial, planEnCours, fermer, agir }: {
             <>
               {planEnCours !== undefined && <button className="principal" onClick={() => agir("plan", c)} title="Le plan prend ce passage (Entrée)">Appliquer au plan {planEnCours + 1}</button>}
               <button className={planEnCours === undefined ? "principal" : ""} onClick={() => agir("fin", c)} title="À la suite du montage (Entrée)">Ajouter à la fin</button>
-              <button onClick={() => agir("curseur", c)} title="Coupe le plan sous le curseur et insère ce passage (Maj+Entrée)">Insérer au curseur</button>
+              <button onClick={() => agir("curseur", c)} title="Coupe le plan sous le curseur et insère ce passage : la suite se décale (touche « , »)">Insérer au curseur</button>
+              <button onClick={() => agir("ecraser", c)} title="Le passage remplace ce qui est au curseur sur sa durée : rien ne se décale (touche « . »)">Écraser au curseur</button>
               <button onClick={() => agir("broll", c)} title="Par-dessus, au curseur (B)">Poser en B-roll</button>
             </>
           )}

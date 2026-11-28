@@ -169,10 +169,12 @@ export const ClipSchema = z.object({
       zoomFin: z.number().optional(),
       x: z.number().optional(), // décalage du centre, -1..1
       y: z.number().optional(),
+      courbe: z.enum(["douce", "lineaire", "depart", "arrivee", "forte", "palier"]).optional(), // du zoom de début au zoom de fin
     })
     .optional(),
   // images clés du cadrage : t en secondes depuis le début du plan. S'il y en a, elles remplacent zoomDebut/zoomFin.
-  cles: z.array(z.object({ t: z.number(), zoom: z.number().optional(), x: z.number().optional(), y: z.number().optional() })).optional(),
+  // courbe : la façon d'aller de cette image clé à la suivante (défaut : douce)
+  cles: z.array(z.object({ t: z.number(), zoom: z.number().optional(), x: z.number().optional(), y: z.number().optional(), courbe: z.enum(["douce", "lineaire", "depart", "arrivee", "forte", "palier"]).optional() })).optional(),
   correction: z
     .object({ exposition: z.number().optional(), contraste: z.number().optional(), saturation: z.number().optional(), temperature: z.number().optional() })
     .optional(), // raccord entre plans, avant le look du projet

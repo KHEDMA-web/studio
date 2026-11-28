@@ -14,7 +14,8 @@ import { Timeline, type Modifier } from "./Timeline";
 import { Inspecteur, type Media, type Onglet, type Son } from "./Inspecteur";
 import { EspaceCouleur, sansEtalonnage, type CibleCouleur } from "./Couleur";
 import { Visionneuse, type ActionVisionneuse, type ChoixVisionneuse } from "./Visionneuse";
-import { collerGroupe, copierGroupe, styleTitreCharte, supprimerGroupe, type PressePapiers } from "./operations";
+import { collerGroupe, copierGroupe, ecraserAuCurseur, styleTitreCharte, supprimerGroupe, type PressePapiers } from "./operations";
+import { nomEtape } from "../../lib/etapes";
 import { trouverCharte } from "../../engine/publications/chartes";
 import { useCommandes } from "../../lib/commandes";
 import { ajouterClip, insererAuCurseur, couperAuCurseur, motsDesPlans, nouvelId, remplacerParSegments, rognerAuCurseur, round, suivreVoix, supprimerClip } from "./operations";
@@ -266,6 +267,14 @@ export default function PageMontage() {
           return false;
         }
         if (r.ok && r.version) version.current = r.version;
+        if (r.ok && a === courant.current && !minuteur.current) {
+          if (minuteurSecours.current) clearTimeout(minuteurSecours.current);
+          try {
+            localStorage.removeItem(`studio-secours-${a.id}`);
+          } catch {
+            /* rien */
+          }
+        }
         setSauvegarde(r.ok ? { t: "Enregistré" } : { t: `Non enregistré : ${r.erreur}`, err: true });
         return Boolean(r.ok);
       } catch {
@@ -353,6 +362,14 @@ export default function PageMontage() {
     setErreurChargement(null);
     version.current = r.version;
     poser(r.projet);
+    setSecours(null);
+    try {
+      const s = JSON.parse(localStorage.getItem(`studio-secours-${id}`) ?? "null") as { t: number; projet: ProjetMontage } | null;
+      if (s?.projet && JSON.stringify(s.projet) !== JSON.stringify(r.projet)) setSecours(s);
+      else localStorage.removeItem(`studio-secours-${id}`);
+    } catch {
+      /* rien */
+    }
     setHistorique([]);
     setFutur([]);
     setSelection(null);
@@ -384,6 +401,25 @@ export default function PageMontage() {
     }
   }, [lire, poser]);
 
+  // nom de chaque étape d'annulation : état d'avant → ce qu'on y a fait ; état rétablissable → ce qui y mène
+  const etapes = useRef(new WeakMap<ProjetMontage, { nom: string; t: number }>());
+  const refaire = useRef(new WeakMap<ProjetMontage, { nom: string; t: number }>());
+
+  // sauvegarde de secours : chaque modification est gardée dans ce navigateur un quart de seconde plus tard.
+  // Si le Studio ou l'ordinateur s'arrête avant l'enregistrement, elle est proposée à la réouverture.
+  const minuteurSecours = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ecrireSecours = useCallback((p: ProjetMontage) => {
+    if (minuteurSecours.current) clearTimeout(minuteurSecours.current);
+    minuteurSecours.current = setTimeout(() => {
+      try {
+        localStorage.setItem(`studio-secours-${p.id}`, JSON.stringify({ t: Date.now(), projet: p }));
+      } catch {
+        /* stockage plein ou indisponible : l'enregistrement normal reste là */
+      }
+    }, 250);
+  }, []);
+  const [secours, setSecours] = useState<{ t: number; projet: ProjetMontage } | null>(null);
+
   /** Toute modification passe ici : historique (Ctrl+Z) et enregistrement automatique. */
   const modifier: Modifier = useCallback((fn, cle = "") => {
     const p = courant.current;
@@ -396,7 +432,11 @@ export default function PageMontage() {
     if (n === p) return;
     const maintenant = Date.now();
     // un geste continu (glisser, curseur) ne crée qu'une étape d'annulation
-    if (cle !== dernier.current.cle || maintenant - dernier.current.t > 1200) setHistorique((h) => [...h.slice(-99), p]);
+    if (cle !== dernier.current.cle || maintenant - dernier.current.t > 1200) {
+      etapes.current.set(p, { nom: nomEtape(cle), t: maintenant });
+      setHistorique((h) => [...h.slice(-99), p]);
+    }
+    ecrireSecours(n);
     setFutur([]);
     dernier.current = { cle, t: maintenant };
     poser(n);
@@ -405,14 +445,50 @@ export default function PageMontage() {
     minuteur.current = setTimeout(() => enregistrer(), 800);
   }, [enregistrer, poser]);
 
+  const menuHistorique = useRef<HTMLDetailsElement>(null);
+  const etapeNom = (s: ProjetMontage) => etapes.current.get(s) ?? { nom: "Modification (chat ou autre)", t: 0 };
+  const refaireNom = (s: ProjetMontage) => refaire.current.get(s)?.nom ?? "Modification";
   const histoire = useRef({ passe: historique, futur });
   histoire.current = { passe: historique, futur };
+  /** Aller directement à une étape de l'historique (k = index dans `historique`) : comme plusieurs Ctrl+Z d'un coup. */
+  const allerEtape = useCallback((k: number) => {
+    if (verrou.current) return;
+    const { passe, futur: f } = histoire.current;
+    const cible = passe[k];
+    const p = courant.current;
+    if (!cible || !p) return;
+    // ce qu'on défait passe dans « Rétablir », dans l'ordre
+    const defaits = [...passe.slice(k + 1), p];
+    defaits.forEach((s, j) => refaire.current.set(s, etapes.current.get(j === 0 ? cible : passe[k + j]) ?? { nom: "Modification", t: 0 }));
+    setHistorique(passe.slice(0, k));
+    setFutur([...f, ...defaits.reverse()]);
+    poser(cible);
+    enregistrer(cible);
+    dernier.current = { cle: "", t: 0 };
+  }, [enregistrer, poser]);
+  /** Rétablir d'un coup jusqu'à l'étape k de `futur`. */
+  const allerFutur = useCallback((k: number) => {
+    if (verrou.current) return;
+    const { passe, futur: f } = histoire.current;
+    const cible = f[k];
+    const p = courant.current;
+    if (!cible || !p) return;
+    const refaits = [p, ...f.slice(k + 1).reverse()]; // états traversés, du plus ancien au plus récent
+    const suivants = [...f.slice(k + 1).reverse(), cible];
+    refaits.forEach((s, j) => etapes.current.set(s, refaire.current.get(suivants[j]) ?? { nom: "Modification", t: 0 }));
+    setFutur(f.slice(0, k));
+    setHistorique([...passe, ...refaits]);
+    poser(cible);
+    enregistrer(cible);
+    dernier.current = { cle: "", t: 0 };
+  }, [enregistrer, poser]);
   const annuler = useCallback(() => {
     if (verrou.current) return;
     const { passe } = histoire.current;
     const prec = passe[passe.length - 1];
     const p = courant.current;
     if (!prec || !p) return;
+    refaire.current.set(p, etapes.current.get(prec) ?? { nom: "Modification", t: 0 });
     setHistorique(passe.slice(0, -1));
     setFutur((f) => [...f, p]);
     poser(prec);
@@ -425,6 +501,7 @@ export default function PageMontage() {
     const suiv = f[f.length - 1];
     const p = courant.current;
     if (!suiv || !p) return;
+    etapes.current.set(p, refaire.current.get(suiv) ?? { nom: "Modification", t: 0 });
     setFutur(f.slice(0, -1));
     setHistorique((h) => [...h, p]);
     poser(suiv);
@@ -469,6 +546,12 @@ export default function PageMontage() {
       modifier(() => r.projet, `visio-curseur-${Date.now()}`);
       setSelection({ type: "clip", index: r.index });
       setMessage({ t: `Passage inséré au curseur (${t.toFixed(1).replace(".", ",")} s) : les plans suivants se sont décalés.` });
+    } else if (action === "ecraser") {
+      const id = nouvelId("plan", p.clips.map((x) => x.id));
+      const r = ecraserAuCurseur(p, t, nouveauClip(id));
+      modifier(() => r.projet, `visio-ecraser-${Date.now()}`);
+      setSelection({ type: "clip", index: r.index });
+      setMessage({ t: `Passage posé au curseur par-dessus le montage (${longueur.toFixed(1).replace(".", ",")} s) : la suite n'a pas bougé.` });
     } else if (action === "broll") {
       const id = nouvelId("br", (p.incrustations ?? []).map((x) => x.id));
       modifier((q) => ({ ...q, incrustations: [...(q.incrustations ?? []), { id, source: m.chemin, type: video ? "video" : "image", debut: round(t), duree: round(longueur), ...(video ? { entree: round(c.entree) } : {}) }] }), `visio-broll-${Date.now()}`);
@@ -767,6 +850,13 @@ export default function PageMontage() {
     { id: "coller", nom: "Coller au curseur", groupe: "Montage", raccourci: "Ctrl V", action: coller },
     { id: "supprimer", nom: "Supprimer la sélection", groupe: "Montage", raccourci: "Suppr", action: supprimer },
     { id: "annuler", nom: "Annuler", groupe: "Montage", raccourci: "Ctrl Z", action: annuler },
+    { id: "historique", nom: "Historique des modifications", groupe: "Montage", motsCles: "annuler revenir étape", action: () => { if (menuHistorique.current) menuHistorique.current.open = true; } },
+    { id: "outil-selection", nom: "Outil Sélection", groupe: "Montage", raccourci: "V", action: () => touche("v") },
+    { id: "outil-lame", nom: "Outil Lame", groupe: "Montage", raccourci: "C", motsCles: "couper découper", action: () => touche("c") },
+    { id: "outil-roll", nom: "Outil Raccord (roll) : déplacer une coupe", groupe: "Montage", raccourci: "N", motsCles: "roll", action: () => touche("n") },
+    { id: "outil-slip", nom: "Outil Contenu (slip) : changer le passage d'un plan", groupe: "Montage", raccourci: "Y", motsCles: "slip", action: () => touche("y") },
+    { id: "outil-slide", nom: "Outil Glissement (slide) : déplacer un plan entre ses voisins", groupe: "Montage", raccourci: "U", motsCles: "slide", action: () => touche("u") },
+    { id: "outil-vitesse", nom: "Outil Vitesse : étirer un plan", groupe: "Montage", raccourci: "R", motsCles: "ralenti accéléré rate stretch", action: () => touche("r") },
     { id: "retablir", nom: "Rétablir", groupe: "Montage", raccourci: "Ctrl Y", action: retablir },
     { id: "couleur", nom: "Espace Couleur (étalonnage)", groupe: "Montage", motsCles: "color grading roues courbes", action: () => setEspace("couleur") },
     { id: "espace-montage", nom: "Espace Montage", groupe: "Montage", action: () => setEspace("montage") },
@@ -981,6 +1071,28 @@ export default function PageMontage() {
         <span className={`badge${etat}`} title={sauvegarde?.t} role="status">{sauvegarde?.t.slice(0, 32) ?? "À jour"}</span>
         <button className="icone" disabled={!historique.length || claudeTravaille} onClick={annuler} title="Annuler (Ctrl+Z)" aria-label="Annuler">↶</button>
         <button className="icone" disabled={!futur.length || claudeTravaille} onClick={retablir} title="Rétablir (Ctrl+Maj+Z ou Ctrl+Y)" aria-label="Rétablir">↷</button>
+        <details className="menu-historique" ref={menuHistorique}>
+          <summary className="icone" title="Historique : revenir à n'importe quelle étape" aria-label="Historique des modifications">🕘</summary>
+          <div className="menu-historique-corps">
+            <p className="petit-titre">Historique</p>
+            {futur.length > 0 && [...futur].map((f, k) => (
+              <button key={`f-${k}`} className="etape refaire" disabled={claudeTravaille} title="Rétablir jusqu'ici" onClick={() => { allerFutur(k); if (menuHistorique.current) menuHistorique.current.open = false; }}>
+                <span>↷ {refaireNom(f)}</span>
+              </button>
+            ))}
+            <div className="etape actuelle">● État actuel</div>
+            {historique.length === 0 && <p className="aide petite" style={{ margin: "6px 0 0" }}>Rien à annuler pour l&apos;instant.</p>}
+            {[...historique].map((h, k) => ({ h, k })).reverse().map(({ h, k }) => {
+              const e = etapeNom(h);
+              return (
+                <button key={`p-${k}`} className="etape" disabled={claudeTravaille} title="Revenir à l'état d'avant cette étape" onClick={() => { allerEtape(k); if (menuHistorique.current) menuHistorique.current.open = false; }}>
+                  <span>↶ {e.nom}</span>
+                  {e.t ? <small>{new Date(e.t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</small> : null}
+                </button>
+              );
+            })}
+          </div>
+        </details>
         <div className="menu-versions">
           <button className={versions ? "actif" : ""} onClick={voirVersions} aria-expanded={Boolean(versions)} title="Les états enregistrés du projet (toutes les 3 minutes, et avant chaque modification du chat)">Versions</button>
           {versions && (
@@ -1043,6 +1155,13 @@ export default function PageMontage() {
           </nav>
         </details>
       </div>
+      {secours && (
+        <div className="bandeau-secours" role="alert">
+          <strong>Modifications retrouvées.</strong> Le Studio s&apos;est fermé le {new Date(secours.t).toLocaleString("fr-FR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" })} avant de les enregistrer.
+          <button className="petit principal" onClick={() => { const s = secours; setSecours(null); modifier(() => s.projet, `secours-${Date.now()}`); setMessage({ t: "Modifications restaurées (Ctrl+Z pour revenir à la version enregistrée)." }); }}>Les restaurer</button>
+          <button className="petit" onClick={() => { const s = secours; setSecours(null); try { localStorage.removeItem(`studio-secours-${s.projet.id}`); } catch { /* rien */ } }}>Les ignorer</button>
+        </div>
+      )}
       {manquants.length > 0 && (
         <div className="confirmer" role="alert">
           {manquants.length === 1 ? "Un fichier est introuvable" : `${manquants.length} fichiers sont introuvables`} (renommé, déplacé ou effacé) : ces passages seront noirs ou muets à l&apos;export.

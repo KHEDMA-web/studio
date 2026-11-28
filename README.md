@@ -98,3 +98,9 @@ Licences des composants : `NOTICE.md`.
   (un rendu à la fois). En ligne de commande : `exporter.py montage --projet … -o … --format 1080x1350`.
 - **Charte** : panneau Projet, un clic habille look, sous-titres et titres.
 - **Bibliothèque** : recherche (Entrée ouvre s'il ne reste qu'un projet), tri, aperçu des projets pas encore exportés.
+- **Outils de raccord** (barre de la timeline) : Sélection `V`, Lame `C`, Raccord/roll `N`, Contenu/slip `Y`,
+  Glissement/slide `U`, Vitesse `R`. Visionneuse : `,` insérer au curseur, `.` écraser au curseur.
+- **Courbes de vitesse** des images clés et du zoom : douce, linéaire, départ doux, arrivée douce, forte, palier.
+- **Historique** (🕘 à côté de ↶ ↷) : chaque étape nommée et datée, on revient (ou on rétablit) d'un clic.
+- **Sauvegarde de secours** : chaque modification est gardée dans le navigateur ; si le Studio se ferme avant
+  l'enregistrement, un bandeau propose de la restaurer à la réouverture.

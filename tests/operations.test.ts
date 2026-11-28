@@ -179,3 +179,75 @@ describe("charte", () => {
     expect(r.clips).toEqual(p.clips);
   });
 });
+
+describe("outils de raccord", () => {
+  const base = (): ProjetMontage => ({
+    id: "r",
+    nom: "R",
+    mode: "montage",
+    format: { largeur: 1080, hauteur: 1920, fps: 30 },
+    clips: [
+      { id: "a", source: "medias/a.mp4", type: "video", duree: 4, entree: 1 },
+      { id: "b", source: "medias/b.mp4", type: "video", duree: 3, entree: 2 },
+      { id: "c", source: "medias/c.mp4", type: "video", duree: 5, entree: 0 },
+    ],
+  });
+  const durees = (s: string) => ({ "medias/a.mp4": 6, "medias/b.mp4": 10, "medias/c.mp4": 8 })[s];
+
+  it("roll déplace la coupe sans changer la durée du film", async () => {
+    const { roller } = await import("../app/montage/operations");
+    const r = roller(base(), 0, 0.5, durees);
+    expect(r.clips[0].duree).toBe(4.5);
+    expect(r.clips[1].duree).toBe(2.5);
+    expect(r.clips[1].entree).toBe(2.5);
+    expect(dureeProjet(r)).toBe(dureeProjet(base()));
+  });
+  it("roll s'arrête à la fin du fichier du premier plan", async () => {
+    const { roller } = await import("../app/montage/operations");
+    // a : entrée 1 s, fichier de 6 s → 5 s au plus
+    expect(roller(base(), 0, 3, durees).clips[0].duree).toBe(5);
+    // b ne peut pas reculer avant le début de son fichier (entrée 2 s)
+    expect(roller(base(), 0, -3, durees).clips[1].entree).toBe(0);
+  });
+  it("slip change le passage, pas la place", async () => {
+    const { glisserContenu } = await import("../app/montage/operations");
+    const r = glisserContenu(base(), 1, 3, durees);
+    expect(r.clips[1].entree).toBe(5);
+    expect(r.clips[1].duree).toBe(3);
+    expect(glisserContenu(base(), 1, 99, durees).clips[1].entree).toBe(7); // 10 - 3
+    expect(glisserContenu(base(), 1, -99, durees).clips[1].entree).toBe(0);
+  });
+  it("slide déplace un plan entre ses voisins", async () => {
+    const { glisserPlan } = await import("../app/montage/operations");
+    const r = glisserPlan(base(), 1, 1, durees);
+    expect(r.clips[0].duree).toBe(5);
+    expect(r.clips[1]).toEqual(base().clips[1]);
+    expect(r.clips[2].duree).toBe(4);
+    expect(r.clips[2].entree).toBe(1);
+    expect(dureeProjet(r)).toBe(dureeProjet(base()));
+  });
+  it("étirer garde le passage et change la vitesse", async () => {
+    const { etirerPlan } = await import("../app/montage/operations");
+    const r = etirerPlan(base(), 0, 8);
+    expect(r.clips[0].vitesse).toBe(0.5);
+    expect(r.clips[0].duree).toBe(8);
+  });
+  it("écraser remplace sans décaler la suite", async () => {
+    const { ecraserAuCurseur } = await import("../app/montage/operations");
+    const r = ecraserAuCurseur(base(), 3, { id: "n", source: "medias/n.mp4", type: "video", duree: 2, entree: 0 });
+    expect(dureeProjet(r.projet)).toBe(dureeProjet(base()));
+    const places = placerClips(r.projet.clips);
+    expect(places[r.index].id).toBe("n");
+    expect(places[r.index].debut).toBe(3);
+  });
+  it("les courbes de vitesse partent de 0 et arrivent à 1", async () => {
+    const { COURBES } = await import("../engine/montage/calcul");
+    for (const c of Object.values(COURBES)) {
+      expect(c.f(0)).toBeCloseTo(0);
+      expect(c.f(1)).toBeCloseTo(1);
+    }
+    expect(COURBES.depart.f(0.5)).toBeLessThan(0.5);
+    expect(COURBES.arrivee.f(0.5)).toBeGreaterThan(0.5);
+    expect(COURBES.palier.f(0.99)).toBe(0);
+  });
+});

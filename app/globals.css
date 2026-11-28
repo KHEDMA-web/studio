@@ -623,3 +623,36 @@ code { background: #0f0f12; border: 1px solid var(--bord); border-radius: 5px; p
 @keyframes palette-entree { from { opacity: 0; transform: translateY(-8px) scale(.98); } }
 @media (prefers-reduced-motion: reduce) { .palette, .palette-fond { animation: none; } }
 .tl-debord { background: repeating-linear-gradient(135deg, rgba(124,196,255,0.9) 0 3px, rgba(15,25,40,0.85) 3px 7px); border-radius: 3px; box-shadow: 0 0 0 1px rgba(0,0,0,0.5); }
+
+/* outils de la timeline */
+.tl-outils { display: inline-flex; border: 1px solid #34343c; border-radius: 9px; overflow: hidden; flex: none; }
+.tl-outils button { border: 0; border-radius: 0; padding: 6px 9px !important; background: #1f1f26; min-width: 32px; font-size: 14px; }
+.tl-outils button + button { border-left: 1px solid #34343c; }
+.tl-outils button.actif { background: var(--accent); color: #111; }
+.tl-contenu.outil-roll .tl-bord, .tl-contenu.outil-vitesse .tl-bord { cursor: col-resize; }
+.tl-contenu.outil-roll .tl-bord { background: rgba(124,196,255,0.35); }
+.tl-contenu.outil-vitesse .tl-bord { background: rgba(255,170,60,0.4); }
+.tl-contenu.outil-slip .tl-clip { cursor: ew-resize; }
+.tl-contenu.outil-slide .tl-clip { cursor: move; }
+.tl-info { position: absolute; left: 50%; top: -22px; transform: translateX(-50%); z-index: 8; white-space: nowrap; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: #111; color: var(--accent); border: 1px solid var(--accent); pointer-events: none; }
+
+/* courbes de vitesse des images clés */
+.choix-courbe { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin: 4px 0 8px; }
+.choix-courbe .petit-titre { margin: 0 6px 0 0; font-size: 12px; }
+.choix-courbe button { padding: 2px 3px !important; line-height: 0; color: var(--doux); background: #1c1c22; border-color: #303038; }
+.choix-courbe button.actif { color: #111; background: var(--accent); border-color: var(--accent); }
+
+/* historique des modifications */
+.menu-historique { position: relative; }
+.menu-historique > summary { list-style: none; cursor: pointer; }
+.menu-historique > summary::-webkit-details-marker { display: none; }
+.menu-historique-corps { position: absolute; left: 0; top: calc(100% + 6px); z-index: 60; width: 300px; max-height: 60vh; overflow-y: auto; padding: 10px; border-radius: 12px; background: var(--carte); border: 1px solid var(--bord); box-shadow: 0 16px 40px rgba(0,0,0,0.45); display: flex; flex-direction: column; gap: 2px; }
+.menu-historique-corps .petit-titre { margin: 0 0 4px; }
+.menu-historique-corps .etape { display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; padding: 6px 8px !important; font-size: 13px; background: transparent; border-color: transparent; }
+.menu-historique-corps .etape:hover:not(:disabled) { background: #26262e; border-color: #34343c; }
+.menu-historique-corps .etape small { color: var(--doux); font-size: 11px; flex: none; }
+.menu-historique-corps .etape.refaire { color: var(--doux); font-style: italic; }
+.menu-historique-corps .etape.actuelle { color: var(--accent); font-weight: 600; padding: 6px 8px; font-size: 13px; }
+
+/* sauvegarde de secours */
+.bandeau-secours { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,207,63,0.5); background: rgba(255,207,63,0.08); font-size: 13px; }
